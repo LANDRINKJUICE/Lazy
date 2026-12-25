@@ -1,93 +1,73 @@
 package io.github.landrindkjuice.lazy.ui.design
 
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
-import io.github.landrindkjuice.lazy.core.model.contrastForegroundArgb
 
 /**
- * Lazy 极简未来色板 token（唯一色源，light/dark 成对角色，参考 shadcn `globals.css` 角色配对纪律）。
- * 任何组件禁止裸写 Color(0x…)，一律从 LocalLazyColors 读取角色。
+ * Lazy 唯一配色规范：基于 Material 3 官方 ColorScheme 角色配对，只定制 token 色值。
+ * 色板所有背景/容器/描边/文字严格采用纯中性灰阶（R=G=B，无蓝紫偏色），`surfaceTint` 置透明去色偏；
+ * 强调色默认由中性黑白主色承担（浅色墨黑、深色银白），用户点彩色色卡时才切换为对应单色。
  */
-@Immutable
-data class LazyPalette(
-    val isDark: Boolean,
-    val bg: Color,
-    val surface: Color,
-    val surfaceRaised: Color,
-    val muted: Color,
-    val switchTrackOff: Color,
-    val accentSoft: Color,
-    val text: Color,
-    val textSecondary: Color,
-    val border: Color,
-    val accent: Color,
-    val onAccent: Color,
-    val terminalBg: Color,
-    val terminalText: Color,
-    val scrim: Color,
-    val danger: Color,
+private val NeutralInk = Color(0xFF171717)
+private val PureWhite = Color(0xFFFFFFFF)
+
+fun lazyLightColorScheme(accent: Color, onAccent: Color, neutral: Boolean): ColorScheme = lightColorScheme(
+    primary = accent,
+    onPrimary = onAccent,
+    primaryContainer = if (neutral) Color(0xFFEFEFEF) else accent.copy(alpha = 0.14f),
+    onPrimaryContainer = NeutralInk,
+    secondary = Color(0xFF3B3B3B),
+    onSecondary = PureWhite,
+    secondaryContainer = Color(0xFFEDEDED),
+    onSecondaryContainer = NeutralInk,
+    tertiary = Color(0xFF3B3B3B),
+    onTertiary = PureWhite,
+    background = PureWhite,
+    onBackground = NeutralInk,
+    surface = PureWhite,
+    onSurface = NeutralInk,
+    surfaceVariant = Color(0xFFF3F3F3),
+    onSurfaceVariant = Color(0xFF5C5C5C),
+    surfaceTint = Color.Transparent,
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFAFAFA),
+    surfaceContainer = Color(0xFFF5F5F5),
+    surfaceContainerHigh = Color(0xFFEFEFEF),
+    surfaceContainerHighest = Color(0xFFE8E8E8),
+    outline = Color(0xFFB8B8B8),
+    outlineVariant = Color(0xFFE5E5E5),
+    scrim = Color(0xFF000000),
 )
 
-private val InkOnAccent = Color(0xFF0F172A)
-private val WhiteOnAccent = Color(0xFFFFFFFF)
-private val TerminalBgBase = Color(0xFF0A101D)
-private val TerminalTextBase = Color(0xFFDCE7F7)
-
-fun lightPalette(accent: Color): LazyPalette {
-    val onAccent = if (contrastOnAccentIsDark(accent)) InkOnAccent else WhiteOnAccent
-    return LazyPalette(
-        isDark = false,
-        bg = Color(0xFFF5F7FB),
-        surface = Color(0xFFFFFFFF),
-        surfaceRaised = Color(0xFFFFFFFF),
-        muted = Color(0xFFEEF2F7),
-        switchTrackOff = Color(0xFFD7E0EC),
-        accentSoft = accent.copy(alpha = 0.11f),
-        text = Color(0xFF0F172A),
-        textSecondary = Color(0xFF5B6B82),
-        border = Color(0xFFE2E8F0),
-        accent = accent,
-        onAccent = onAccent,
-        terminalBg = TerminalBgBase,
-        terminalText = TerminalTextBase,
-        scrim = Color(0x400B1220),
-        danger = Color(0xFFDC2626),
+fun lazyDarkColorScheme(accent: Color, onAccent: Color, pureBlack: Boolean): ColorScheme {
+    val neutralSoft = accent.copy(alpha = 0.14f)
+    return darkColorScheme(
+        primary = accent,
+        onPrimary = onAccent,
+        primaryContainer = neutralSoft,
+        onPrimaryContainer = Color(0xFFF5F5F5),
+        secondary = Color(0xFFD0D0D0),
+        onSecondary = Color(0xFF121212),
+        secondaryContainer = Color(0xFF262626),
+        onSecondaryContainer = Color(0xFFF5F5F5),
+        tertiary = Color(0xFFD0D0D0),
+        onTertiary = Color(0xFF121212),
+        background = if (pureBlack) Color(0xFF000000) else Color(0xFF0D0D0D),
+        onBackground = Color(0xFFF5F5F5),
+        surface = if (pureBlack) Color(0xFF000000) else Color(0xFF0D0D0D),
+        onSurface = Color(0xFFF5F5F5),
+        surfaceVariant = Color(0xFF1F1F1F),
+        onSurfaceVariant = Color(0xFFB0B0B0),
+        surfaceTint = Color.Transparent,
+        surfaceContainerLowest = Color(0xFF000000),
+        surfaceContainerLow = if (pureBlack) Color(0xFF000000) else Color(0xFF121212),
+        surfaceContainer = if (pureBlack) Color(0xFF000000) else Color(0xFF181818),
+        surfaceContainerHigh = if (pureBlack) Color(0xFF000000) else Color(0xFF222222),
+        surfaceContainerHighest = if (pureBlack) Color(0xFF000000) else Color(0xFF2C2C2C),
+        outline = Color(0xFF525252),
+        outlineVariant = Color(0xFF2A2A2A),
+        scrim = Color(0xFF000000),
     )
-}
-
-fun darkPalette(accent: Color, pureBlack: Boolean): LazyPalette {
-    val onAccent = if (contrastOnAccentIsDark(accent)) InkOnAccent else WhiteOnAccent
-    return LazyPalette(
-        isDark = true,
-        bg = if (pureBlack) Color(0xFF000000) else Color(0xFF090D16),
-        surface = Color(0xFF101624),
-        surfaceRaised = Color(0xFF141C2C),
-        muted = Color(0xFF172032),
-        switchTrackOff = Color(0xFF27334A),
-        accentSoft = accent.copy(alpha = 0.18f),
-        text = Color(0xFFF1F5F9),
-        textSecondary = Color(0xFF94A3B8),
-        border = Color(0x16FFFFFF),
-        accent = accent,
-        onAccent = onAccent,
-        terminalBg = Color(0xFF060A12),
-        terminalText = TerminalTextBase,
-        scrim = Color(0x99000000),
-        danger = Color(0xFFF87171),
-    )
-}
-
-private fun contrastOnAccentIsDark(accent: Color): Boolean {
-    val argb = android.graphics.Color.argb(
-        255,
-        (accent.red * 255).toInt().coerceIn(0, 255),
-        (accent.green * 255).toInt().coerceIn(0, 255),
-        (accent.blue * 255).toInt().coerceIn(0, 255),
-    ).toLong() and 0xFFFFFFFFL
-    return contrastForegroundArgb(argb) != 0xFFFFFFFFL
-}
-
-val LocalLazyColors = staticCompositionLocalOf<LazyPalette> {
-    lightPalette(Color(0xFF2563EB))
 }

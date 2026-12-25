@@ -1,45 +1,51 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package io.github.landrindkjuice.lazy
 
 import android.app.Activity
 import android.os.Bundle
-import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.ui.NavDisplay
+import androidx.navigation3.ui.defaultPopTransitionSpec
+import androidx.navigation3.ui.defaultPredictivePopTransitionSpec
+import androidx.navigation3.ui.defaultTransitionSpec
 import io.github.landrindkjuice.lazy.core.model.AppearanceSpec
 import io.github.landrindkjuice.lazy.feature.appearance.AppearanceViewModel
 import io.github.landrindkjuice.lazy.feature.chat.ChatShellScreen
 import io.github.landrindkjuice.lazy.feature.chat.ChatShellViewModel
 import io.github.landrindkjuice.lazy.feature.chat.ShellEvent
 import io.github.landrindkjuice.lazy.feature.chat.ShellUiState
-import io.github.landrindkjuice.lazy.feature.drawer.ShellDrawerOverlay
+import io.github.landrindkjuice.lazy.feature.drawer.LazyDrawerContent
 import io.github.landrindkjuice.lazy.feature.files.DualFileScreen
 import io.github.landrindkjuice.lazy.feature.appearance.AppearanceScreen
 import io.github.landrindkjuice.lazy.navigation.LazyRoute
 import io.github.landrindkjuice.lazy.ui.design.LazyTheme
-import io.github.landrindkjuice.lazy.ui.design.LocalLazyColors
-import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,14 +57,20 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/**
+ * Lazy 根壳：
+ * - 页面导航 100% 交给 Google 官方 Navigation3 `NavDisplay` + `NavBackStack`（默认官方过渡与预测返回，无手写手势）
+ * - 侧边抽屉 100% 交给 Material 3 `ModalNavigationDrawer`（侧滑开关、拖关、遮罩、预测返回由官方组件自管）
+ */
 @Composable
 fun LazyShellApp(
     chatViewModel: ChatShellViewModel = viewModel(),
 ) {
-    val context = LocalContext.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     val appContext = context.applicationContext
     val appearanceFactory = remember(appContext) { AppearanceViewModel.factory(appContext) }
     val appearanceViewModel: AppearanceViewModel = viewModel(factory = appearanceFactory)
+
     val chatState by chatViewModel.uiState.collectAsStateWithLifecycle()
     val appearanceSpec by appearanceViewModel.uiState.collectAsStateWithLifecycle()
 
@@ -79,94 +91,100 @@ private fun LazyShellScaffold(
     onChatEvent: (ShellEvent) -> Unit,
     onAppearanceEvent: (io.github.landrindkjuice.lazy.core.model.AppearanceEvent) -> Unit,
 ) {
-    val colors = LocalLazyColors.current
-
-    // 同步系统状态栏/导航栏图标深浅色（纯视觉跟随主题）
+    val scheme = MaterialTheme.colorScheme
     val view = LocalView.current
-    LaunchedEffect(colors.isDark, view) {
+    LaunchedEffect(scheme.background.value, view) {
         val window = (view.context as? Activity)?.window
         if (window != null) {
             val controller = WindowInsetsControllerCompat(window, window.decorView)
-            controller.isAppearanceLightStatusBars = !colors.isDark
-            controller.isAppearanceLightNavigationBars = !colors.isDark
+            controller.isAppearanceLightStatusBars = scheme.background.red > 0.5f
+            controller.isAppearanceLightNavigationBars = scheme.background.red > 0.5f
         }
     }
 
-    // 页面级返回：预测性返回（AndroidX 官方 API）与普通返回互斥互补，且都无条件组合，只用 enabled 参数控制
-    val pageBackEnabled = chatState.overlayCount == 0 &&
-        chatState.route != LazyRoute.Chat
-    val predictiveActive = pageBackEnabled &&
-        appearanceSpec.isPredictiveBackEffective &&
-        !appearanceSpec.reducedMotion
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val backStack = remember { NavBackStack<NavKey>(LazyRoute.Chat) }
 
-    var backProgress by remember { mutableFloatStateOf(0f) }
-    var backDirection by remember { mutableFloatStateOf(1f) }
-
-    PredictiveBackHandler(enabled = predictiveActive) { events ->
-        try {
-            backProgress = 0f
-            events.collect { event ->
-                backProgress = event.progress.coerceIn(0f, 1f)
-                backDirection = if (event.swipeEdge == BackEventCompat.EDGE_RIGHT) -1f else 1f
-            }
-            backProgress = 0f
-            onChatEvent(ShellEvent.Back)
-        } catch (c: CancellationException) {
-            backProgress = 0f
-            throw c
+    val goTo: (LazyRoute) -> Unit = { route ->
+        if (route == LazyRoute.Chat) {
+            while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+        } else if (backStack.lastOrNull() != route) {
+            backStack.add(route)
         }
+        scope.launch { drawerState.close() }
     }
 
-    BackHandler(enabled = pageBackEnabled && !predictiveActive) {
-        onChatEvent(ShellEvent.Back)
-    }
+    val predictiveEnabled = appearanceSpec.isPredictiveBackEffective && !appearanceSpec.reducedMotion
 
-    // 弹层/抽屉返回优先级最高（与页面 handler 启用条件互斥）
-    BackHandler(enabled = chatState.overlayCount > 0) {
-        onChatEvent(ShellEvent.Back)
-    }
-
-    val animatedBackProgress by animateFloatAsState(
-        targetValue = backProgress,
-        animationSpec = if (appearanceSpec.reducedMotion) snap() else tween(durationMillis = 160),
-        label = "predictiveBackProgress",
-    )
-
-    Box(modifier = Modifier.fillMaxSize().background(colors.bg)) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    val s = 1f - 0.08f * animatedBackProgress
-                    scaleX = s
-                    scaleY = s
-                    translationX = backDirection * size.width * 0.2f * animatedBackProgress
-                    alpha = 1f - 0.12f * animatedBackProgress
-                },
-        ) {
-            when (chatState.route) {
-                LazyRoute.Chat -> ChatShellScreen(
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        gesturesEnabled = backStack.lastOrNull() == LazyRoute.Chat,
+        scrimColor = scheme.scrim.copy(alpha = 0.32f),
+        drawerContent = {
+            ModalDrawerSheet(drawerContainerColor = scheme.surfaceContainerLow) {
+                LazyDrawerContent(
                     state = chatState,
-                    appearance = appearanceSpec,
                     onEvent = onChatEvent,
-                )
-                LazyRoute.Files -> DualFileScreen(
-                    state = chatState,
-                    appearance = appearanceSpec,
-                    onEvent = onChatEvent,
-                )
-                LazyRoute.Appearance -> AppearanceScreen(
-                    spec = appearanceSpec,
-                    colorPickerOpen = chatState.colorPickerOpen,
-                    onColorPickerOpenChange = { onChatEvent(ShellEvent.SetColorPickerOpen(it)) },
-                    onAppearanceEvent = onAppearanceEvent,
-                    onShellEvent = onChatEvent,
+                    onNavigate = goTo,
+                    modifier = Modifier.weight(1f),
                 )
             }
-        }
-
-        if (chatState.drawerOpen) {
-            ShellDrawerOverlay(state = chatState, onEvent = onChatEvent)
-        }
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        NavDisplay(
+            backStack = backStack,
+            modifier = Modifier.fillMaxSize(),
+            onBack = {
+                if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+            },
+            transitionSpec = if (appearanceSpec.reducedMotion) {
+                { ContentTransform(fadeIn(animationSpec = snap<Float>()), fadeOut(animationSpec = snap<Float>())) }
+            } else {
+                defaultTransitionSpec<NavKey>()
+            },
+            popTransitionSpec = if (appearanceSpec.reducedMotion) {
+                { ContentTransform(fadeIn(animationSpec = snap<Float>()), fadeOut(animationSpec = snap<Float>())) }
+            } else {
+                defaultPopTransitionSpec<NavKey>()
+            },
+            predictivePopTransitionSpec = if (predictiveEnabled) {
+                defaultPredictivePopTransitionSpec<NavKey>()
+            } else {
+                { ContentTransform(fadeIn(animationSpec = snap<Float>()), fadeOut(animationSpec = snap<Float>())) }
+            },
+            entryProvider = entryProvider<NavKey> {
+                entry<LazyRoute.Chat> {
+                    ChatShellScreen(
+                        state = chatState,
+                        appearance = appearanceSpec,
+                        onEvent = onChatEvent,
+                        onOpenDrawer = { scope.launch { drawerState.open() } },
+                        onNavigate = goTo,
+                    )
+                }
+                entry<LazyRoute.Files> {
+                    DualFileScreen(
+                        state = chatState,
+                        appearance = appearanceSpec,
+                        onEvent = onChatEvent,
+                        onBack = {
+                            if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+                        },
+                        onSendToChat = { goTo(LazyRoute.Chat) },
+                    )
+                }
+                entry<LazyRoute.Appearance> {
+                    AppearanceScreen(
+                        spec = appearanceSpec,
+                        onAppearanceEvent = onAppearanceEvent,
+                        onBack = {
+                            if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+                        },
+                    )
+                }
+            },
+        )
     }
 }

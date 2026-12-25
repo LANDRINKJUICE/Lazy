@@ -13,15 +13,16 @@ class AppearanceStore(context: Context) {
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun load(): AppearanceSpec {
+        val migrated = prefs.getInt(KEY_VERSION, 1) >= STORE_VERSION
         val mode = when (prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.name)) {
             ThemeMode.LIGHT.name -> ThemeMode.LIGHT
             ThemeMode.DARK.name -> ThemeMode.DARK
             else -> ThemeMode.SYSTEM
         }
-        return AppearanceSpec(
+        val loaded = AppearanceSpec(
             themeMode = mode,
-            accentArgb = prefs.getLong(KEY_ACCENT, AppearanceSpec().accentArgb),
-            monetEnabled = prefs.getBoolean(KEY_MONET, false),
+            accentArgb = if (migrated) prefs.getLong(KEY_ACCENT, AppearanceSpec().accentArgb) else AppearanceSpec().accentArgb,
+            monetEnabled = migrated && prefs.getBoolean(KEY_MONET, false),
             uiScale = AppearanceReducer.snapUiScale(prefs.getFloat(KEY_SCALE, 1.0f)),
             cornerRadius = AppearanceReducer.snapRadius(prefs.getFloat(KEY_RADIUS, 12f)),
             swipeBackEnabled = prefs.getBoolean(KEY_SWIPE, true),
@@ -33,10 +34,13 @@ class AppearanceStore(context: Context) {
             reducedMotion = prefs.getBoolean(KEY_MOTION, false),
             pureBlack = prefs.getBoolean(KEY_PURE_BLACK, false),
         )
+        if (!migrated) save(loaded)
+        return loaded
     }
 
     fun save(spec: AppearanceSpec) {
         prefs.edit()
+            .putInt(KEY_VERSION, STORE_VERSION)
             .putString(KEY_THEME_MODE, spec.themeMode.name)
             .putLong(KEY_ACCENT, spec.accentArgb)
             .putBoolean(KEY_MONET, spec.monetEnabled)
@@ -54,6 +58,8 @@ class AppearanceStore(context: Context) {
     }
 
     companion object {
+        private const val STORE_VERSION = 2
+        private const val KEY_VERSION = "store_version"
         private const val PREFS_NAME = "lazy_appearance"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_ACCENT = "accent_argb"

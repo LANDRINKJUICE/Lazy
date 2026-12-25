@@ -10,6 +10,8 @@ import io.github.landrindkjuice.lazy.core.model.contrastForegroundArgb
 import io.github.landrindkjuice.lazy.core.model.contrastRatio
 import io.github.landrindkjuice.lazy.core.model.formatHexColor
 import io.github.landrindkjuice.lazy.core.model.hsvToArgb
+import io.github.landrindkjuice.lazy.core.model.NEUTRAL_ACCENT
+import io.github.landrindkjuice.lazy.core.model.resolveAccentArgb
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -101,5 +103,15 @@ class AppearanceSpecTest {
         val reset = AppearanceReducer.reduce(custom, AppearanceEvent.Reset)
         assertEquals(AppearanceSpec(), reset)
         assertEquals(ThemeMode.SYSTEM, reset.themeMode)
+    }
+
+    @Test
+    fun neutralAccentResolvesPureBlackWhiteByThemeAndCustomOverrides() {
+        val neutral = AppearanceSpec()
+        assertEquals(NEUTRAL_ACCENT, neutral.accentArgb)
+        assertEquals(0xFFF5F5F5L, resolveAccentArgb(neutral, true))
+        assertEquals(0xFF171717L, resolveAccentArgb(neutral, false))
+        val colored = AppearanceReducer.reduce(neutral, AppearanceEvent.SetAccent(0xFF2563EBL))
+        assertEquals(0xFF2563EBL, resolveAccentArgb(colored, true))
     }
 }

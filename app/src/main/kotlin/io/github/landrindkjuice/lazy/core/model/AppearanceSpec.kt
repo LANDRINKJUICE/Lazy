@@ -14,7 +14,7 @@ data class AccentPreset(
 
 data class AppearanceSpec(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val accentArgb: Long = ACCENT_PRESETS.first().argb,
+    val accentArgb: Long = NEUTRAL_ACCENT,
     val monetEnabled: Boolean = false,
     val uiScale: Float = 1.0f,
     val cornerRadius: Float = 12f,
@@ -89,7 +89,17 @@ object AppearanceReducer {
     }
 }
 
-/** 8 颗主题色卡：白字对比度全部 >= 4.5:1（已预先计算验证）。 */
+const val NEUTRAL_ACCENT = 0L
+
+/** 解析强调色：NEUTRAL_ACCENT 时浅色用墨黑、深色用银白（纯黑白灰中性主色，不带任何偏色）。 */
+fun resolveAccentArgb(spec: AppearanceSpec, dark: Boolean): Long =
+    if (spec.accentArgb == NEUTRAL_ACCENT) {
+        if (dark) 0xFFF5F5F5L else 0xFF171717L
+    } else {
+        spec.accentArgb
+    }
+
+/** 彩色主题色卡（不含中性黑白卡，中性卡由 NEUTRAL_ACCENT 单独表示）：白字对比度全部 >= 4.5:1。 */
 val ACCENT_PRESETS: List<AccentPreset> = listOf(
     AccentPreset("blue", "冰蓝", 0xFF2563EBL),
     AccentPreset("cyan", "深青", 0xFF0E7490L),

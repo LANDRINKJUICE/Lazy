@@ -100,6 +100,9 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.navigation3.ui)
+    implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling)
@@ -110,10 +113,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)
 
-    implementation(libs.composeunstyled.slider)
-    implementation(libs.composeunstyled.toggle.switch)
-    implementation(libs.composeunstyled.disclosure)
-    implementation(libs.composeunstyled.tab.group)
     implementation(libs.haze)
     implementation(libs.haze.blur)
 

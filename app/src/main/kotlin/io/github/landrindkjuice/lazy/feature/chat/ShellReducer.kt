@@ -5,18 +5,17 @@ import io.github.landrindkjuice.lazy.core.model.FileItem
 import io.github.landrindkjuice.lazy.core.model.ModelItem
 import io.github.landrindkjuice.lazy.core.model.ProviderFilter
 import io.github.landrindkjuice.lazy.core.model.ToolStep
-import io.github.landrindkjuice.lazy.navigation.LazyRoute
 
 const val SECTION_MODEL = "model"
 const val SECTION_EFFORT = "effort"
 
+/**
+ * 纯业务状态：只承载会话、消息、模型面板、附件与双栏文件选择。
+ * 页面导航交给 Navigation3 `NavBackStack`，侧边抽屉交给 M3 `DrawerState`，
+ * 下拉菜单/对话框/底部弹层由其官方组件自管可见性与返回关闭，不在此重复存状态。
+ */
 data class ShellUiState(
-    val route: LazyRoute = LazyRoute.Chat,
-    val drawerOpen: Boolean = false,
-    val overflowOpen: Boolean = false,
-    val sessionMenuOpen: Boolean = false,
     val modelPanelOpen: Boolean = false,
-    val colorPickerOpen: Boolean = false,
     val openSection: String? = null,
     val sessions: List<String> = listOf("清理重复截图", "整理桌面文件", "写一个签到脚本"),
     val currentSession: String = "清理重复截图",
@@ -53,9 +52,6 @@ data class ShellUiState(
     val currentPath: String
         get() = if (focusSide == SIDE_LEFT) LEFT_ROOT_PATH else RIGHT_ROOT_PATH
 
-    val overlayCount: Int
-        get() = listOf(drawerOpen, overflowOpen, sessionMenuOpen, modelPanelOpen, colorPickerOpen).count { it }
-
     companion object {
         const val PROVIDER_ALL = "all"
         const val SIDE_LEFT = "left"
@@ -65,7 +61,6 @@ data class ShellUiState(
 
         val EFFORT_WIRE_VALUES: List<String> =
             listOf("off", "default", "minimal", "low", "medium", "high", "xhigh", "max")
-
 
         private fun defaultProviders() = listOf(
             ProviderFilter(PROVIDER_ALL, "全部"),
@@ -161,42 +156,29 @@ data class ShellUiState(
 }
 
 sealed interface ShellEvent {
-    data object ToggleDrawer : ShellEvent
-    data object CloseTransient : ShellEvent
-    data object ClosePopups : ShellEvent
-    data class SetColorPickerOpen(val open: Boolean) : ShellEvent
-    data object ToggleOverflow : ShellEvent
-    data object ToggleSessionMenu : ShellEvent
-    data object ToggleModelPanel : ShellEvent
+    data class SetModelPanelOpen(val open: Boolean) : ShellEvent
     data class ToggleSection(val section: String) : ShellEvent
     data class SetSectionExpanded(val section: String, val expanded: Boolean) : ShellEvent
     data class SelectSession(val title: String) : ShellEvent
     data object NewSession : ShellEvent
-    data class ToggleThinking(val entryId: Long) : ShellEvent
-    data class ToggleTool(val toolId: Long) : ShellEvent
     data class SetToolExpanded(val toolId: Long, val expanded: Boolean) : ShellEvent
     data class SetThinkingExpanded(val entryId: Long, val expanded: Boolean) : ShellEvent
-    data object OpenFiles : ShellEvent
-    data object OpenAppearance : ShellEvent
-    data object Back : ShellEvent
-
     data class SelectProvider(val providerId: String) : ShellEvent
     data class ChangeModelQuery(val query: String) : ShellEvent
     data class SelectModel(val modelId: String) : ShellEvent
     data class SelectEffortIndex(val index: Int) : ShellEvent
-    data object ToggleSubAgent : ShellEvent
-
+    data class SetSubAgent(val enabled: Boolean) : ShellEvent
     data class SendMessage(val text: String) : ShellEvent
     data class FocusPane(val side: String) : ShellEvent
     data class ToggleFile(val key: String) : ShellEvent
     data object SendSelectedFilesToChat : ShellEvent
-    data object CopySelectedToOtherSide : ShellEvent
     data class RemoveAttachment(val name: String) : ShellEvent
     data class AddAttachment(val name: String) : ShellEvent
+    data object CopySelectedToOtherSide : ShellEvent
 }
 
 /**
- * 纯函数状态迁移：UI 与 JVM 单测共用同一份实现，不依赖 Android 框架。
+ * 纯函数业务状态迁移（UI 与 JVM 单测共用）。
  */
 object ShellReducer {
 
@@ -205,55 +187,16 @@ object ShellReducer {
     fun fileKey(side: String, name: String): String = "$side:$name"
 
     fun reduce(state: ShellUiState, event: ShellEvent): ShellUiState = when (event) {
-        ShellEvent.CloseTransient -> state.copy(
-            drawerOpen = false,
-            overflowOpen = false,
-            sessionMenuOpen = false,
-            modelPanelOpen = false,
-            openSection = null,
-            colorPickerOpen = false,
+        is ShellEvent.SetModelPanelOpen -> state.copy(
+            modelPanelOpen = event.open,
+            openSection = if (event.open) (state.openSection ?: SECTION_MODEL) else null,
         )
 
-        is ShellEvent.SetColorPickerOpen -> state.copy(colorPickerOpen = event.open)
 
-        ShellEvent.ClosePopups -> state.copy(
-            overflowOpen = false,
-            sessionMenuOpen = false,
+        is ShellEvent.ToggleSection -> state.copy(
+            openSection = if (state.openSection == event.section) null else event.section,
+            modelPanelOpen = true,
         )
-
-        ShellEvent.ToggleDrawer -> state.copy(
-            drawerOpen = !state.drawerOpen,
-            overflowOpen = false,
-            sessionMenuOpen = false,
-            modelPanelOpen = false,
-        )
-
-        ShellEvent.ToggleOverflow -> state.copy(
-            overflowOpen = !state.overflowOpen,
-            drawerOpen = false,
-            sessionMenuOpen = false,
-            modelPanelOpen = false,
-        )
-
-        ShellEvent.ToggleSessionMenu -> state.copy(
-            sessionMenuOpen = !state.sessionMenuOpen,
-            drawerOpen = false,
-            overflowOpen = false,
-            modelPanelOpen = false,
-        )
-
-        ShellEvent.ToggleModelPanel -> state.copy(
-            modelPanelOpen = !state.modelPanelOpen,
-            openSection = if (state.modelPanelOpen) null else SECTION_MODEL,
-            drawerOpen = false,
-            overflowOpen = false,
-            sessionMenuOpen = false,
-        )
-
-        is ShellEvent.ToggleSection -> {
-            val next = if (state.openSection == event.section) null else event.section
-            state.copy(openSection = next, modelPanelOpen = true)
-        }
 
         is ShellEvent.SetSectionExpanded -> state.copy(
             openSection = when {
@@ -261,19 +204,12 @@ object ShellReducer {
                 state.openSection == event.section -> null
                 else -> state.openSection
             },
-            modelPanelOpen = true,
         )
 
-        is ShellEvent.SelectSession -> {
-            val known = state.sessions.contains(event.title)
-            state.copy(
-                currentSession = event.title,
-                sessions = if (known) state.sessions else state.sessions + event.title,
-                sessionMenuOpen = false,
-                drawerOpen = false,
-                route = LazyRoute.Chat,
-            )
-        }
+        is ShellEvent.SelectSession -> state.copy(
+            currentSession = event.title,
+            sessions = if (state.sessions.contains(event.title)) state.sessions else state.sessions + event.title,
+        )
 
         ShellEvent.NewSession -> {
             val base = "新会话"
@@ -284,21 +220,10 @@ object ShellReducer {
                 sessions = listOf(newTitle) + state.sessions,
                 currentSession = newTitle,
                 entriesBySession = state.entriesBySession + (newTitle to emptyList()),
-                drawerOpen = false,
-                sessionMenuOpen = false,
                 modelPanelOpen = false,
-                overflowOpen = false,
-                route = LazyRoute.Chat,
+                openSection = null,
             )
         }
-
-        is ShellEvent.ToggleThinking -> state.copy(
-            expandedThinking = toggleInSet(state.expandedThinking, event.entryId),
-        )
-
-        is ShellEvent.ToggleTool -> state.copy(
-            expandedTools = toggleInSet(state.expandedTools, event.toolId),
-        )
 
         is ShellEvent.SetToolExpanded -> state.copy(
             expandedTools = if (event.expanded) state.expandedTools + event.toolId else state.expandedTools - event.toolId,
@@ -307,35 +232,6 @@ object ShellReducer {
         is ShellEvent.SetThinkingExpanded -> state.copy(
             expandedThinking = if (event.expanded) state.expandedThinking + event.entryId else state.expandedThinking - event.entryId,
         )
-
-        ShellEvent.OpenFiles -> state.copy(
-            route = LazyRoute.Files,
-            colorPickerOpen = false,
-            drawerOpen = false,
-            overflowOpen = false,
-            modelPanelOpen = false,
-            sessionMenuOpen = false,
-        )
-
-        ShellEvent.OpenAppearance -> state.copy(
-            route = LazyRoute.Appearance,
-            colorPickerOpen = false,
-            drawerOpen = false,
-            overflowOpen = false,
-            modelPanelOpen = false,
-            sessionMenuOpen = false,
-        )
-
-
-        ShellEvent.Back -> when {
-            state.colorPickerOpen -> state.copy(colorPickerOpen = false)
-            state.drawerOpen -> state.copy(drawerOpen = false)
-            state.overflowOpen -> state.copy(overflowOpen = false)
-            state.sessionMenuOpen -> state.copy(sessionMenuOpen = false)
-            state.modelPanelOpen -> state.copy(modelPanelOpen = false, openSection = null)
-            state.route != LazyRoute.Chat -> state.copy(route = LazyRoute.Chat)
-            else -> state
-        }
 
         is ShellEvent.SelectProvider -> state.copy(selectedProviderId = event.providerId)
 
@@ -348,7 +244,7 @@ object ShellReducer {
             state.copy(selectedEffort = state.effortLevels[safe])
         }
 
-        ShellEvent.ToggleSubAgent -> state.copy(subAgentEnabled = !state.subAgentEnabled)
+        is ShellEvent.SetSubAgent -> state.copy(subAgentEnabled = event.enabled)
 
         is ShellEvent.SendMessage -> {
             val text = event.text.trim()
@@ -358,9 +254,7 @@ object ShellReducer {
                 val nextId = nextEntryId(state.entriesBySession)
                 val entry = ChatEntry.UserBubble(id = nextId, text = text)
                 val current = state.entriesBySession[state.currentSession].orEmpty()
-                state.copy(
-                    entriesBySession = state.entriesBySession + (state.currentSession to (current + entry)),
-                )
+                state.copy(entriesBySession = state.entriesBySession + (state.currentSession to (current + entry)))
             }
         }
 
@@ -377,34 +271,26 @@ object ShellReducer {
         )
 
         ShellEvent.SendSelectedFilesToChat -> {
-            if (state.selectedFileKeys.isEmpty()) {
-                state.copy(route = LazyRoute.Chat, drawerOpen = false, modelPanelOpen = false)
-            } else {
-                val picked = state.selectedFileKeys.sorted().mapNotNull { key ->
-                    val parts = key.split(":", limit = 2)
-                    val name = parts.getOrElse(1) { return@mapNotNull null }
-                    val list = if (parts.firstOrNull() == ShellUiState.SIDE_LEFT) state.leftFiles else state.rightFiles
-                    val item = list.firstOrNull { it.name == name && !it.isUp }
-                    item?.name
-                }.distinct()
-                val merged = (state.attachments + picked).distinct()
-                state.copy(
-                    attachments = merged,
-                    selectedFileKeys = emptySet(),
-                    route = LazyRoute.Chat,
-                    modelPanelOpen = false,
-                    drawerOpen = false,
-                )
-            }
+            val picked = state.selectedFileKeys.sorted().mapNotNull { key ->
+                val parts = key.split(":", limit = 2)
+                val name = parts.getOrElse(1) { return@mapNotNull null }
+                val list = if (parts.firstOrNull() == ShellUiState.SIDE_LEFT) state.leftFiles else state.rightFiles
+                val item = list.firstOrNull { it.name == name && !it.isUp }
+                item?.name
+            }.distinct()
+            state.copy(
+                attachments = (state.attachments + picked).distinct(),
+                selectedFileKeys = emptySet(),
+            )
         }
+
+        is ShellEvent.RemoveAttachment -> state.copy(
+            attachments = state.attachments.filter { it != event.name },
+        )
 
         is ShellEvent.AddAttachment -> {
             val trimmed = event.name.trim()
-            if (trimmed.isEmpty()) {
-                state
-            } else {
-                state.copy(attachments = (state.attachments + trimmed).distinct())
-            }
+            if (trimmed.isEmpty()) state else state.copy(attachments = (state.attachments + trimmed).distinct())
         }
 
         ShellEvent.CopySelectedToOtherSide -> {
@@ -431,10 +317,6 @@ object ShellReducer {
                 }
             }
         }
-
-        is ShellEvent.RemoveAttachment -> state.copy(
-            attachments = state.attachments.filter { it != event.name },
-        )
     }
 
     private fun <T> toggleInSet(set: Set<T>, item: T): Set<T> =

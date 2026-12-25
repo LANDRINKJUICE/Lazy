@@ -1,26 +1,39 @@
 # Lazy
 
-Local-first Android AI agent shell with a clean, futuristic minimal UI.
+Local-first Android AI agent shell — clean minimalist black & white / neutral palette.
 
-## Current stage: UI Shell (v0.2 shell redesign)
+## Current stage: UI Shell
 
-Interactive UI shell driven by local sample data (no model API or Linux runtime connected yet):
+Interactive shell driven by local sample data (model APIs and Linux runtime are not connected yet).
 
-- **Design tokens & components**: spacing, component heights, corner radius ratios and typography follow shadcn (original) anatomy and token ratios; colors are single-source role tokens with light (cool white) and dark (deep space) palettes plus configurable accent palette.
-- **Upstream-backed primitives**: `Compose Unstyled` (Switch, Slider, TabGroup, Disclosure) for gesture/state/accessibility behavior; `Haze` for progressive blur; Lucide stroke icons; system sans body text with `IBM Plex Mono` for commands/parameters/numbers.
-- **Conversation home**: Haze progressive-blur floating top bar with session selector, collapsible thinking and tool traces (default collapsed, titles show real commands), icon quick strip, input group with attachments and model panel.
-- **Model panel**: provider-filtered model list with search, multi-level effort slider using native wire values (`off` … `max`), and sub-agent switch.
-- **Appearance settings**: light/dark/system mode, Monet wallpaper accent toggle and pure-black option, curated color swatches plus custom HSV picker, UI scale and corner radius sliders, body/command font controls, progressive blur strength, global back gesture and predictive back toggles, reduced motion. Changes apply app-wide immediately and persist locally.
-- **Dual-pane workspace**: three-part MT-style dual-pane file browser (sample data) with cross-pane copy and send-to-conversation attachments.
-- **Session drawer & pet**: side drawer with real destinations; a small penguin sprite companion on empty new sessions (scarf follows theme accent).
+### Architecture & design system
+
+A single upstream design and interaction system is applied consistently — macro layout blocks are composed by Lazy, while internal component spacing, typography, icon gaps, and gestures are left to upstream components:
+
+- **Material 3 (`1.5.0`, via Compose BOM `2026.12.00`)**: official `Scaffold`, `TopAppBar`, `ListItem`, `ModalNavigationDrawer` / `NavigationDrawerItem`, `ModalBottomSheet`, `DropdownMenu`, `AlertDialog`, `Switch`, `Slider`, `SingleChoiceSegmentedButtonRow` / `SegmentedButton`, `FilterChip`, `InputChip`, `Button` / `IconButton`, `Card` / `Surface`, dividers, and default M3 `Typography` scale.
+- **Navigation3 (`1.2.2`, Google official)**: type-safe `NavKey` routes with `NavDisplay` and `NavBackStack`, using official default transitions and predictive back handling (no custom back-gesture code).
+- **Neutral pure grayscale color tokens**: pure black (`#000000`) / graphite (`#0D0D0D`) dark palette and white/neutral light palette with transparent `surfaceTint` (no blue/purple tint). Default accent is adaptive neutral black/white; optional color swatches and HSV custom picker recolor primary roles.
+- **Typography**: default M3 `Typography` for UI; `IBM Plex Mono` for commands, paths, parameters and numeric readouts. Stroke icons are from Lucide.
+
+### Appearance settings
+
+Reachable from the top-right menu, bottom quick strip palette icon, or side drawer:
+
+- Light / dark / follow-system mode, Monet wallpaper color switch, pure black background toggle.
+- Color swatch chips ("黑白" neutral + presets) and custom HSV color dialog.
+- UI scale and corner radius sliders.
+- Body font (sans / mono) and command mono-font switch.
+- Progressive blur toggle and blur strength slider (`Haze` blur material on the top bar).
+- Global back swipe / predictive back animation toggles and reduced motion.
+- Settings persist locally and apply immediately.
 
 ## Build
 
 Builds and unit tests run in GitHub Actions (`.github/workflows/build.yml`).
 
-- `lazy-shell-release-apk` — signed, R8-minified release APK (recommended; fixed CI signing certificate via GitHub Secrets for in-place updates).
+- `lazy-shell-release-apk` — signed, R8-minified release APK (recommended; fixed signing certificate for in-place updates).
 - `lazy-shell-debug-apk` — debug build.
 
 ## License
 
-GPL-3.0 (`LICENSE`). Bundled third-party asset notices under `app/src/main/assets/licenses/` (Lucide icons ISC, IBM Plex Mono SIL OFL-1.1). Runtime component and blur libraries retain their respective licenses (Compose Unstyled MIT, Haze Apache-2.0, shadcn/ui MIT anatomy reference).
+GPL-3.0 (`LICENSE`). Bundled asset notices under `app/src/main/assets/licenses/` (Lucide icons ISC, IBM Plex Mono SIL OFL-1.1). AndroidX Material3 / Navigation3 Apache-2.0; Haze Apache-2.0.

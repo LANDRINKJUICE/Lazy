@@ -1,158 +1,141 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package io.github.landrindkjuice.lazy.feature.files
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import io.github.landrindkjuice.lazy.R
 import io.github.landrindkjuice.lazy.core.model.AppearanceSpec
 import io.github.landrindkjuice.lazy.core.model.FileItem
 import io.github.landrindkjuice.lazy.feature.chat.ShellEvent
 import io.github.landrindkjuice.lazy.feature.chat.ShellReducer
 import io.github.landrindkjuice.lazy.feature.chat.ShellUiState
-import io.github.landrindkjuice.lazy.ui.components.LazyIcon
-import io.github.landrindkjuice.lazy.ui.components.LazyText
-import io.github.landrindkjuice.lazy.ui.components.LazyTextRole
 import io.github.landrindkjuice.lazy.ui.design.LazyDim
-import io.github.landrindkjuice.lazy.ui.design.LocalLazyColors
+import io.github.landrindkjuice.lazy.ui.design.LazyMonoFontFamily
 
 /**
- * MT 管理器三段式双栏布局（结构保留：顶部单条共享路径栏 + 直接列文件的双栏 + 底部 5 等分图标栏）。
- * 视觉皮肤统一使用 Lazy 极简未来 token 与 Lucide 细线图标。
+ * MT 三段式双栏宏观布局（共享路径顶栏 + 左右双栏列表 + 底部 5 等分操作栏），
+ * 组件与内部排版全部用 M3 官方 TopAppBar / ListItem / VerticalDivider / IconButton 规范。
  */
 @Composable
 fun DualFileScreen(
     state: ShellUiState,
     appearance: AppearanceSpec,
     onEvent: (ShellEvent) -> Unit,
+    onBack: () -> Unit,
+    onSendToChat: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = LocalLazyColors.current
-
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(colors.bg)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(LazyDim.topBarHeight)
-                .padding(horizontal = LazyDim.s3),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TopSmallButton(iconRes = R.drawable.ic_lz_arrow_left, desc = "返回会话") {
-                onEvent(ShellEvent.Back)
-            }
-            LazyText(
-                text = state.currentPath,
-                role = LazyTextRole.SM,
-                mono = appearance.monoCommands,
-                medium = true,
-                modifier = Modifier.weight(1f).padding(horizontal = LazyDim.s2),
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = state.currentPath,
+                        fontFamily = if (appearance.monoCommands) LazyMonoFontFamily else null,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(painterResource(R.drawable.ic_lz_arrow_left), contentDescription = "返回会话")
+                    }
+                },
             )
-            // 对称占位，保持路径文字居中节奏
-            Box(modifier = Modifier.size(LazyDim.iconSlot))
-        }
-        HairLine()
-
-        Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        },
+        bottomBar = {
+            Surface {
+                Row(modifier = Modifier.fillMaxWidth().height(LazyDim.bottomBarHeight)) {
+                    BottomAction(modifier = Modifier.weight(1f)) {
+                        IconButton(onClick = onBack) {
+                            Icon(painterResource(R.drawable.ic_lz_chevron_left), contentDescription = "返回")
+                        }
+                    }
+                    BottomAction(modifier = Modifier.weight(1f)) {
+                        IconButton(onClick = {
+                            onEvent(ShellEvent.FocusPane(if (state.focusSide == ShellUiState.SIDE_LEFT) ShellUiState.SIDE_RIGHT else ShellUiState.SIDE_LEFT))
+                        }) {
+                            Icon(painterResource(R.drawable.ic_lz_chevron_right), contentDescription = "切换焦点栏")
+                        }
+                    }
+                    BottomAction(modifier = Modifier.weight(1f)) {
+                        IconButton(onClick = {
+                            if (state.selectedFileKeys.isEmpty()) {
+                                val first = (if (state.focusSide == ShellUiState.SIDE_LEFT) state.leftFiles else state.rightFiles).firstOrNull { !it.isUp }
+                                if (first != null) onEvent(ShellEvent.ToggleFile(ShellReducer.fileKey(state.focusSide, first.name)))
+                            }
+                        }) {
+                            Icon(painterResource(R.drawable.ic_lz_check), contentDescription = "快速选择")
+                        }
+                    }
+                    BottomAction(modifier = Modifier.weight(1f)) {
+                        IconButton(onClick = { onEvent(ShellEvent.CopySelectedToOtherSide) }) {
+                            Icon(painterResource(R.drawable.ic_lz_arrow_right_left), contentDescription = "跨栏复制")
+                        }
+                    }
+                    BottomAction(modifier = Modifier.weight(1f)) {
+                        FilledIconButton(onClick = {
+                            if (state.selectedFileKeys.isNotEmpty()) {
+                                onEvent(ShellEvent.SendSelectedFilesToChat)
+                                onSendToChat()
+                            }
+                        }) {
+                            Icon(painterResource(R.drawable.ic_lz_arrow_up), contentDescription = "发给模型")
+                        }
+                    }
+                }
+            }
+        },
+    ) { innerPadding ->
+        Row(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             FilePane(
                 side = ShellUiState.SIDE_LEFT,
                 files = state.leftFiles,
-                selectedKeys = state.selectedFileKeys,
-                mono = appearance.monoCommands,
+                state = state,
                 onEvent = onEvent,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
-            Box(modifier = Modifier.fillMaxHeight().width(LazyDim.hairline).background(colors.border))
+            VerticalDivider()
             FilePane(
                 side = ShellUiState.SIDE_RIGHT,
                 files = state.rightFiles,
-                selectedKeys = state.selectedFileKeys,
-                mono = appearance.monoCommands,
+                state = state,
                 onEvent = onEvent,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
-        }
-
-        HairLine()
-        Row(modifier = Modifier.fillMaxWidth().height(LazyDim.rowH).background(colors.surface)) {
-            BottomCell(iconRes = R.drawable.ic_lz_chevron_left, desc = "返回", modifier = Modifier.weight(1f)) {
-                onEvent(ShellEvent.Back)
-            }
-            BottomCell(iconRes = R.drawable.ic_lz_chevron_right, desc = "切换焦点栏", modifier = Modifier.weight(1f)) {
-                onEvent(ShellEvent.FocusPane(if (state.focusSide == ShellUiState.SIDE_LEFT) ShellUiState.SIDE_RIGHT else ShellUiState.SIDE_LEFT))
-            }
-            BottomCell(iconRes = R.drawable.ic_lz_check, desc = "快速选择", modifier = Modifier.weight(1f)) {
-                if (state.selectedFileKeys.isEmpty()) {
-                    val first = (if (state.focusSide == ShellUiState.SIDE_LEFT) state.leftFiles else state.rightFiles)
-                        .firstOrNull { !it.isUp }
-                    if (first != null) onEvent(ShellEvent.ToggleFile(ShellReducer.fileKey(state.focusSide, first.name)))
-                }
-            }
-            BottomCell(iconRes = R.drawable.ic_lz_arrow_right_left, desc = "复制到对面栏", modifier = Modifier.weight(1f)) {
-                onEvent(ShellEvent.CopySelectedToOtherSide)
-            }
-            BottomCell(
-                iconRes = R.drawable.ic_lz_arrow_up,
-                desc = "发给模型",
-                modifier = Modifier.weight(1f),
-                highlight = true,
-            ) { onEvent(ShellEvent.SendSelectedFilesToChat) }
         }
     }
 }
 
 @Composable
-private fun RowScope.BottomCell(
-    iconRes: Int,
-    desc: String,
-    modifier: Modifier = Modifier,
-    highlight: Boolean = false,
-    onClick: () -> Unit,
-) {
-    val colors = LocalLazyColors.current
-    Box(
-        modifier = modifier.fillMaxHeight().clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (highlight) {
-            Box(
-                modifier = Modifier
-                    .size(LazyDim.h9)
-                    .clip(CircleShape)
-                    .background(colors.accent),
-                contentAlignment = Alignment.Center,
-            ) {
-                LazyIcon(iconRes, contentDescription = desc, size = LazyDim.iconMd, tint = colors.onAccent)
-            }
-        } else {
-            LazyIcon(iconRes, contentDescription = desc, size = LazyDim.iconMd)
-        }
+private fun BottomAction(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    androidx.compose.foundation.layout.Box(modifier = modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
+        content()
     }
 }
 
@@ -160,67 +143,34 @@ private fun RowScope.BottomCell(
 private fun FilePane(
     side: String,
     files: List<FileItem>,
-    selectedKeys: Set<String>,
-    mono: Boolean,
+    state: ShellUiState,
     onEvent: (ShellEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = LocalLazyColors.current
-    LazyColumn(modifier = modifier.fillMaxHeight()) {
+    val scheme = MaterialTheme.colorScheme
+    LazyColumn(modifier = modifier) {
         items(items = files, key = { it.name }) { item ->
             val key = ShellReducer.fileKey(side, item.name)
-            val selected = key in selectedKeys
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(LazyDim.fileRowH)
-                    .background(if (selected) colors.accentSoft else Color.Transparent)
-                    .clickable {
-                        onEvent(ShellEvent.FocusPane(side))
-                        if (!item.isUp) onEvent(ShellEvent.ToggleFile(key))
-                    }
-                    .padding(horizontal = LazyDim.s3),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                LazyIcon(
-                    resId = if (item.isFolder) R.drawable.ic_lz_folder else R.drawable.ic_lz_file,
-                    contentDescription = null,
-                    size = LazyDim.iconMd,
-                    tint = if (selected) colors.accent else colors.textSecondary,
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = LazyDim.s2),
-                    verticalArrangement = Arrangement.spacedBy(LazyDim.s1),
-                ) {
-                    LazyText(text = item.name, role = LazyTextRole.SM, mono = mono, maxLines = 1)
-                    if (item.subInfo.isNotEmpty()) {
-                        LazyText(text = item.subInfo, role = LazyTextRole.XS, mono = mono, color = colors.textSecondary, maxLines = 1)
-                    }
-                }
-            }
+            val selected = key in state.selectedFileKeys
+            ListItem(
+                headlineContent = { Text(item.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                supportingContent = if (item.subInfo.isNotEmpty()) {
+                    { Text(item.subInfo, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                } else {
+                    null
+                },
+                leadingContent = {
+                    Icon(
+                        painter = painterResource(if (item.isFolder) R.drawable.ic_lz_folder else R.drawable.ic_lz_file),
+                        contentDescription = null,
+                    )
+                },
+                colors = ListItemDefaults.colors(containerColor = if (selected) scheme.secondaryContainer else Color.Transparent, contentColor = scheme.onSurface),
+                modifier = Modifier.clickable {
+                    onEvent(ShellEvent.FocusPane(side))
+                    if (!item.isUp) onEvent(ShellEvent.ToggleFile(key))
+                },
+            )
         }
     }
-}
-
-@Composable
-private fun TopSmallButton(iconRes: Int, desc: String, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier.size(LazyDim.iconSlot).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        LazyIcon(iconRes, contentDescription = desc, size = LazyDim.iconMd)
-    }
-}
-
-@Composable
-private fun HairLine() {
-    Box(modifier = Modifier.fillMaxWidth().height(LazyDim.hairline).background(LocalLazyColors.current.border))
-}
-
-@Preview(widthDp = 375, heightDp = 812, backgroundColor = 0xFFFFFFFF, showBackground = true)
-@Composable
-private fun DualFileScreenPreview() {
-    DualFileScreen(state = ShellReducer.initialState(), appearance = AppearanceSpec(), onEvent = {})
 }
