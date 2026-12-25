@@ -8,9 +8,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.IntOffset
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.landrindkjuice.lazy.ui.components.lazyBarBlur
 import io.github.landrindkjuice.lazy.ui.design.LazyDim
@@ -37,9 +40,7 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
-import androidx.navigation3.ui.defaultPopTransitionSpec
 import androidx.navigation3.ui.defaultPredictivePopTransitionSpec
-import androidx.navigation3.ui.defaultTransitionSpec
 import io.github.landrindkjuice.lazy.core.model.AppearanceSpec
 import io.github.landrindkjuice.lazy.feature.appearance.AppearanceViewModel
 import io.github.landrindkjuice.lazy.feature.chat.ChatShellScreen
@@ -124,6 +125,24 @@ private fun LazyShellScaffold(
 
     val predictiveEnabled = appearanceSpec.isPredictiveBackEffective && !appearanceSpec.reducedMotion
 
+    val spatialSpec: FiniteAnimationSpec<IntOffset> = MaterialTheme.motionScheme.defaultSpatialSpec()
+    val forwardTransition = if (appearanceSpec.reducedMotion) {
+        ContentTransform(targetContentEnter = EnterTransition.None, initialContentExit = ExitTransition.None)
+    } else {
+        ContentTransform(
+            targetContentEnter = slideInHorizontally(animationSpec = spatialSpec, initialOffsetX = { it }),
+            initialContentExit = ExitTransition.None,
+        )
+    }
+    val unifiedPopTransition = if (appearanceSpec.reducedMotion) {
+        ContentTransform(targetContentEnter = EnterTransition.None, initialContentExit = ExitTransition.None)
+    } else {
+        ContentTransform(
+            targetContentEnter = EnterTransition.None,
+            initialContentExit = slideOutHorizontally(animationSpec = spatialSpec, targetOffsetX = { it }),
+        )
+    }
+
     // 抽屉关闭态不拦截左边缘手势（留给系统全局返回）；打开后保留官方拖拽关闭/点遮罩/返回关闭手势
     val drawerGestures = drawerState.currentValue == DrawerValue.Open || drawerState.targetValue == DrawerValue.Open
     ModalNavigationDrawer(
@@ -168,20 +187,14 @@ private fun LazyShellScaffold(
             onBack = {
                 if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
             },
-            transitionSpec = if (appearanceSpec.reducedMotion) {
-                { ContentTransform(fadeIn(animationSpec = snap<Float>()), fadeOut(animationSpec = snap<Float>())) }
-            } else {
-                defaultTransitionSpec<NavKey>()
-            },
-            popTransitionSpec = if (appearanceSpec.reducedMotion) {
-                { ContentTransform(fadeIn(animationSpec = snap<Float>()), fadeOut(animationSpec = snap<Float>())) }
-            } else {
-                defaultPopTransitionSpec<NavKey>()
-            },
+            // 全场景（前进/点返回/侧滑返回）默认统一走同一组 M3 官方空间动效推入推出过渡；
+            // 底层页不透明度保持 1 不叠半透明层，彻底消除深色下灰蒙版闪与两套返回不一致。
+            transitionSpec = { forwardTransition },
+            popTransitionSpec = { unifiedPopTransition },
             predictivePopTransitionSpec = if (predictiveEnabled) {
                 defaultPredictivePopTransitionSpec<NavKey>()
             } else {
-                { ContentTransform(fadeIn(animationSpec = snap<Float>()), fadeOut(animationSpec = snap<Float>())) }
+                { unifiedPopTransition }
             },
             entryProvider = entryProvider<NavKey> {
                 entry<LazyRoute.Chat> {

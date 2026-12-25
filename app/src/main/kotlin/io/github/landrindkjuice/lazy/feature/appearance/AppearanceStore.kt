@@ -26,7 +26,7 @@ class AppearanceStore(context: Context) {
             uiScale = AppearanceReducer.snapUiScale(prefs.getFloat(KEY_SCALE, 1.0f)),
             cornerRadius = AppearanceReducer.snapRadius(prefs.getFloat(KEY_RADIUS, 12f)),
             swipeBackEnabled = prefs.getBoolean(KEY_SWIPE, true),
-            predictiveBackEnabled = prefs.getBoolean(KEY_PRED, true),
+            predictiveBackEnabled = prefs.getInt(KEY_VERSION, 1) >= STORE_VERSION && prefs.getBoolean(KEY_PRED, false),
             progressiveBlurEnabled = prefs.getBoolean(KEY_BLUR, true),
             blurStrength = AppearanceReducer.clampBlurStrength(prefs.getFloat(KEY_BLUR_STR, 0.6f)),
             monoCommands = prefs.getBoolean(KEY_MONO_CMD, true),
@@ -58,7 +58,7 @@ class AppearanceStore(context: Context) {
     }
 
     companion object {
-        private const val STORE_VERSION = 2
+        private const val STORE_VERSION = 3
         private const val KEY_VERSION = "store_version"
         private const val PREFS_NAME = "lazy_appearance"
         private const val KEY_THEME_MODE = "theme_mode"

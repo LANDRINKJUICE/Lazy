@@ -19,7 +19,7 @@ data class AppearanceSpec(
     val uiScale: Float = 1.0f,
     val cornerRadius: Float = 12f,
     val swipeBackEnabled: Boolean = true,
-    val predictiveBackEnabled: Boolean = true,
+    val predictiveBackEnabled: Boolean = false,
     val progressiveBlurEnabled: Boolean = true,
     val blurStrength: Float = 0.6f,
     val monoCommands: Boolean = true,
