@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -30,6 +31,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import io.github.landrindkjuice.lazy.R
 import androidx.compose.ui.text.input.ImeAction
 import io.github.landrindkjuice.lazy.core.model.AppearanceEvent
 import io.github.landrindkjuice.lazy.core.model.AppearanceSpec
@@ -122,6 +125,30 @@ fun PaletteDialogContent(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Button(onClick = onClose) { Text("完成") }
             }
+        }
+    }
+}
+
+@Composable
+fun AttachmentSourceContent(
+    onPickFolder: () -> Unit,
+    onPickImage: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Card(modifier = Modifier.fillMaxWidth().widthIn(min = LazyDim.drawerMaxWidth)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(vertical = LazyDim.itemSpacing)) {
+            ListItem(
+                headlineContent = { Text("文件夹") },
+                leadingContent = { Icon(painterResource(R.drawable.ic_lz_folder), contentDescription = null) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent, contentColor = scheme.onSurface),
+                modifier = Modifier.clickable { onPickFolder() },
+            )
+            ListItem(
+                headlineContent = { Text("图片") },
+                leadingContent = { Icon(painterResource(R.drawable.ic_lz_image), contentDescription = null) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent, contentColor = scheme.onSurface),
+                modifier = Modifier.clickable { onPickImage() },
+            )
         }
     }
 }

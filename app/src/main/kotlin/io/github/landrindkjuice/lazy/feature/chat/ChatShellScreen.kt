@@ -22,8 +22,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -37,7 +35,7 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,7 +46,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
@@ -151,102 +148,58 @@ fun ChatShellScreen(
             }
         },
         bottomBar = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .imePadding()
-                    .padding(horizontal = LazyDim.screenPadding, vertical = LazyDim.itemSpacing),
-            ) {
-                OutlinedCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(LazyDim.itemSpacing),
-                        verticalArrangement = Arrangement.spacedBy(LazyDim.itemSpacing),
+            Surface(color = scheme.background) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .padding(horizontal = LazyDim.screenPadding, vertical = LazyDim.itemSpacing),
+                    verticalArrangement = Arrangement.spacedBy(LazyDim.itemSpacing),
+                ) {
+                    // 输入框外上方：只保留「文件」快捷入口；有附件时附件标签跟在同行右侧
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(LazyDim.itemSpacing),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // 输入卡片顶部：带名字的快捷功能入口（不再裸图标猜含义）
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(LazyDim.itemSpacing)) {
-                            item {
-                                AssistChip(
-                                    onClick = { onNavigate(LazyRoute.Files) },
-                                    label = { Text("文件") },
-                                    leadingIcon = { Icon(painterResource(R.drawable.ic_lz_folder), contentDescription = null) },
-                                )
-                            }
-                            item {
-                                AssistChip(
-                                    onClick = { onEvent(ShellEvent.AddAttachment("screenshot_sample.png")) },
-                                    label = { Text("图片") },
-                                    leadingIcon = { Icon(painterResource(R.drawable.ic_lz_image), contentDescription = null) },
-                                )
-                            }
-                            item {
-                                AssistChip(
-                                    onClick = { onNavigate(LazyRoute.ModelSheet) },
-                                    label = { Text("模型") },
-                                    leadingIcon = { Icon(painterResource(R.drawable.ic_lz_cpu), contentDescription = null) },
-                                )
-                            }
-                            item {
-                                AssistChip(
-                                    onClick = { onNavigate(LazyRoute.Appearance) },
-                                    label = { Text("外观") },
-                                    leadingIcon = { Icon(painterResource(R.drawable.ic_lz_palette), contentDescription = null) },
-                                )
-                            }
+                        item {
+                            AssistChip(
+                                onClick = { onNavigate(LazyRoute.Files) },
+                                label = { Text("文件") },
+                                leadingIcon = { Icon(painterResource(R.drawable.ic_lz_folder), contentDescription = null) },
+                            )
                         }
-
-                        if (state.attachments.isNotEmpty()) {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(LazyDim.itemSpacing)) {
-                                items(items = state.attachments, key = { it }) { name ->
-                                    InputChip(
-                                        selected = false,
-                                        onClick = { onEvent(ShellEvent.RemoveAttachment(name)) },
-                                        label = { Text(name, fontFamily = LazyMonoFontFamily) },
-                                        trailingIcon = {
-                                            Icon(painterResource(R.drawable.ic_lz_x), contentDescription = "移除附件")
-                                        },
-                                    )
-                                }
-                            }
+                        items(items = state.attachments, key = { it }) { name ->
+                            InputChip(
+                                selected = false,
+                                onClick = { onEvent(ShellEvent.RemoveAttachment(name)) },
+                                label = { Text(name, fontFamily = LazyMonoFontFamily, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                trailingIcon = {
+                                    Icon(painterResource(R.drawable.ic_lz_x), contentDescription = "移除附件")
+                                },
+                            )
                         }
+                    }
 
-                        // 无边框内嵌输入框（外卡统一提供边框与圆角，避免框中框）
-                        BasicTextField(
-                            state = inputFieldState,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = LazyDim.itemSpacing),
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
-                            lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 2, maxHeightInLines = 5),
-                            cursorBrush = SolidColor(scheme.primary),
-                            decorator = TextFieldDecorator { innerTextField ->
-                                Box(modifier = Modifier.fillMaxWidth()) {
-                                    if (inputFieldState.text.isEmpty()) {
-                                        Text(
-                                            text = "发消息…",
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = scheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    innerTextField()
-                                }
-                            },
-                        )
-
-                        // 底排工具收进卡片内：左加号、右发送，中间留白不堆按钮
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            IconButton(onClick = { onEvent(ShellEvent.AddAttachment("screenshot_sample.png")) }) {
+                    // 原生 M3 OutlinedTextField 官方前后图标插槽：左 + 打开附件来源，右发送圆钮，最小一行不撑大
+                    OutlinedTextField(
+                        state = inputFieldState,
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("发消息…") },
+                        lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 4),
+                        textStyle = MaterialTheme.typography.bodyLarge,
+                        leadingIcon = {
+                            IconButton(onClick = { onNavigate(LazyRoute.AttachmentDialog) }) {
                                 Icon(painterResource(R.drawable.ic_lz_plus), contentDescription = "添加附件")
                             }
-                            Spacer(modifier = Modifier.weight(1f))
+                        },
+                        trailingIcon = {
                             FilledIconButton(onClick = doSend) {
                                 Icon(painterResource(R.drawable.ic_lz_arrow_up), contentDescription = "发送")
                             }
-                        }
-                    }
+                        },
+                    )
                 }
             }
         },

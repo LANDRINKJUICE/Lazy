@@ -30,4 +30,7 @@ sealed interface LazyRoute : NavKey {
 
     @Serializable
     data object PaletteDialog : LazyRoute
+
+    @Serializable
+    data object AttachmentDialog : LazyRoute
 }

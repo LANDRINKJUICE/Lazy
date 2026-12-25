@@ -155,4 +155,13 @@ class ShellReducerTest {
         assertEquals(1, s.rightFiles.count { it.name == "report.csv" })
         assertTrue(s.selectedFileKeys.isEmpty())
     }
+
+    @Test
+    fun addAttachmentTrimsAndDeduplicates() {
+        var s = ShellReducer.initialState()
+        s = ShellReducer.reduce(s, ShellEvent.AddAttachment("  photo_a.jpg  "))
+        s = ShellReducer.reduce(s, ShellEvent.AddAttachment("photo_a.jpg"))
+        s = ShellReducer.reduce(s, ShellEvent.AddAttachment("   "))
+        assertEquals(listOf("photo_a.jpg"), s.attachments)
+    }
 }

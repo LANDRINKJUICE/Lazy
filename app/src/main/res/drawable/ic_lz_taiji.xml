@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vector geometry from public-domain Yin_yang.svg (Wikimedia Commons), smoothed -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="80" android:viewportHeight="80">
+    <group android:translateX="40" android:translateY="40">
+        <path android:fillColor="#FF171717" android:pathData="M-39,0a39,39 0 1,0 78,0a39,39 0 1,0 -78,0" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M0,38a38,38 0 0 1 0,-76a19,19 0 0 1 0,38a19,19 0 0 0 0,38" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M-5,19a5,5 0 1,0 10,0a5,5 0 1,0 -10,0" />
+        <path android:fillColor="#FF171717" android:pathData="M-5,-19a5,5 0 1,0 10,0a5,5 0 1,0 -10,0" />
+        <path android:fillColor="#00000000" android:strokeColor="#FF171717" android:strokeWidth="1.5" android:pathData="M-39,0a39,39 0 1,0 78,0a39,39 0 1,0 -78,0" />
+    </group>
+</vector>
