@@ -39,8 +39,8 @@ fun ShellDrawerOverlay(
     onEvent: (ShellEvent) -> Unit,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-      Row(modifier = Modifier.fillMaxSize()) {
         val drawerW = minOf(maxWidth * 0.8f, LazyDim.px(840))
+        Row(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .width(drawerW)
