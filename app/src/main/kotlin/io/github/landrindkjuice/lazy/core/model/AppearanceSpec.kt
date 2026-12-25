@@ -18,8 +18,6 @@ data class AppearanceSpec(
     val monetEnabled: Boolean = false,
     val uiScale: Float = 1.0f,
     val cornerRadius: Float = 12f,
-    val swipeBackEnabled: Boolean = true,
-    val predictiveBackEnabled: Boolean = false,
     val progressiveBlurEnabled: Boolean = true,
     val blurStrength: Float = 0.6f,
     val monoCommands: Boolean = true,
@@ -27,8 +25,6 @@ data class AppearanceSpec(
     val reducedMotion: Boolean = false,
     val pureBlack: Boolean = false,
 ) {
-    val isPredictiveBackEffective: Boolean
-        get() = swipeBackEnabled && predictiveBackEnabled
 }
 
 sealed interface AppearanceEvent {
@@ -38,8 +34,6 @@ sealed interface AppearanceEvent {
     data class MonetColorResolved(val argb: Long) : AppearanceEvent
     data class SetUiScale(val scale: Float) : AppearanceEvent
     data class SetCornerRadius(val radiusDp: Float) : AppearanceEvent
-    data class SetSwipeBackEnabled(val enabled: Boolean) : AppearanceEvent
-    data class SetPredictiveBackEnabled(val enabled: Boolean) : AppearanceEvent
     data class SetProgressiveBlurEnabled(val enabled: Boolean) : AppearanceEvent
     data class SetBlurStrength(val strength: Float) : AppearanceEvent
     data class SetMonoCommands(val enabled: Boolean) : AppearanceEvent
@@ -77,8 +71,6 @@ object AppearanceReducer {
             if (spec.monetEnabled) spec.copy(accentArgb = event.argb) else spec
         is AppearanceEvent.SetUiScale -> spec.copy(uiScale = snapUiScale(event.scale))
         is AppearanceEvent.SetCornerRadius -> spec.copy(cornerRadius = snapRadius(event.radiusDp))
-        is AppearanceEvent.SetSwipeBackEnabled -> spec.copy(swipeBackEnabled = event.enabled)
-        is AppearanceEvent.SetPredictiveBackEnabled -> spec.copy(predictiveBackEnabled = event.enabled)
         is AppearanceEvent.SetProgressiveBlurEnabled -> spec.copy(progressiveBlurEnabled = event.enabled)
         is AppearanceEvent.SetBlurStrength -> spec.copy(blurStrength = clampBlurStrength(event.strength))
         is AppearanceEvent.SetMonoCommands -> spec.copy(monoCommands = event.enabled)

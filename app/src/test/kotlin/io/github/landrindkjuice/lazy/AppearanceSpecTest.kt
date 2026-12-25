@@ -55,16 +55,14 @@ class AppearanceSpecTest {
     }
 
     @Test
-    fun predictiveBackDependsOnBothMasterSwipeSwitchAndOwnSwitch() {
-        var s = AppearanceSpec(swipeBackEnabled = true, predictiveBackEnabled = true)
-        assertTrue(s.isPredictiveBackEffective)
-        s = AppearanceReducer.reduce(s, AppearanceEvent.SetSwipeBackEnabled(false))
-        assertFalse("关闭全局侧滑返回后预测性返回不得生效", s.isPredictiveBackEffective)
-        assertTrue("只关总开关不篡改子项偏好值", s.predictiveBackEnabled)
-        s = AppearanceReducer.reduce(s, AppearanceEvent.SetSwipeBackEnabled(true))
-        assertTrue(s.isPredictiveBackEffective)
-        s = AppearanceReducer.reduce(s, AppearanceEvent.SetPredictiveBackEnabled(false))
-        assertFalse(s.isPredictiveBackEffective)
+    fun reducedMotionToggleSetsExplicitValue() {
+        var s = AppearanceSpec()
+        s = AppearanceReducer.reduce(s, AppearanceEvent.SetReducedMotion(true))
+        assertTrue(s.reducedMotion)
+        s = AppearanceReducer.reduce(s, AppearanceEvent.SetReducedMotion(true))
+        assertTrue(s.reducedMotion)
+        s = AppearanceReducer.reduce(s, AppearanceEvent.SetReducedMotion(false))
+        assertFalse(s.reducedMotion)
     }
 
     @Test

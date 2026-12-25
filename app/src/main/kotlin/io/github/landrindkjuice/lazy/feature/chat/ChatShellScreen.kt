@@ -37,14 +37,12 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -124,7 +122,7 @@ fun ChatShellScreen(
                 )
                 CenterAlignedTopAppBar(
                     title = {
-                        TextButton(onClick = { onEvent(ShellEvent.SetModelPanelOpen(true)) }) {
+                        TextButton(onClick = { onNavigate(LazyRoute.ModelSheet) }) {
                             Text(
                                 text = state.currentModelName,
                                 style = MaterialTheme.typography.titleMedium,
@@ -185,7 +183,7 @@ fun ChatShellScreen(
                             }
                             item {
                                 AssistChip(
-                                    onClick = { onEvent(ShellEvent.SetModelPanelOpen(true)) },
+                                    onClick = { onNavigate(LazyRoute.ModelSheet) },
                                     label = { Text("模型") },
                                     leadingIcon = { Icon(painterResource(R.drawable.ic_lz_cpu), contentDescription = null) },
                                 )
@@ -277,16 +275,6 @@ fun ChatShellScreen(
                         }
                     }
                 }
-            }
-        }
-
-        if (state.modelPanelOpen) {
-            ModalBottomSheet(
-                onDismissRequest = { onEvent(ShellEvent.SetModelPanelOpen(false)) },
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                containerColor = scheme.surfaceContainerLow,
-            ) {
-                ModelSheetContent(state = state, appearance = appearance, onEvent = onEvent)
             }
         }
     }

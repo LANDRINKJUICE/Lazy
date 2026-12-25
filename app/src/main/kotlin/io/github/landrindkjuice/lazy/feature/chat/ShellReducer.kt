@@ -15,7 +15,6 @@ const val SECTION_EFFORT = "effort"
  * 下拉菜单/对话框/底部弹层由其官方组件自管可见性与返回关闭，不在此重复存状态。
  */
 data class ShellUiState(
-    val modelPanelOpen: Boolean = false,
     val openSection: String? = null,
     val sessions: List<String> = listOf("清理重复截图", "整理桌面文件", "写一个签到脚本"),
     val currentSession: String = "清理重复截图",
@@ -156,7 +155,6 @@ data class ShellUiState(
 }
 
 sealed interface ShellEvent {
-    data class SetModelPanelOpen(val open: Boolean) : ShellEvent
     data class ToggleSection(val section: String) : ShellEvent
     data class SetSectionExpanded(val section: String, val expanded: Boolean) : ShellEvent
     data class SelectSession(val title: String) : ShellEvent
@@ -187,15 +185,9 @@ object ShellReducer {
     fun fileKey(side: String, name: String): String = "$side:$name"
 
     fun reduce(state: ShellUiState, event: ShellEvent): ShellUiState = when (event) {
-        is ShellEvent.SetModelPanelOpen -> state.copy(
-            modelPanelOpen = event.open,
-            openSection = if (event.open) (state.openSection ?: SECTION_MODEL) else null,
-        )
-
 
         is ShellEvent.ToggleSection -> state.copy(
             openSection = if (state.openSection == event.section) null else event.section,
-            modelPanelOpen = true,
         )
 
         is ShellEvent.SetSectionExpanded -> state.copy(
@@ -220,7 +212,6 @@ object ShellReducer {
                 sessions = listOf(newTitle) + state.sessions,
                 currentSession = newTitle,
                 entriesBySession = state.entriesBySession + (newTitle to emptyList()),
-                modelPanelOpen = false,
                 openSection = null,
             )
         }

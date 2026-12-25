@@ -10,11 +10,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
@@ -27,26 +22,32 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.IntOffset
-import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.scene.DialogSceneStrategy
 import androidx.navigation3.ui.NavDisplay
+import androidx.navigation3.ui.defaultPopTransitionSpec
 import androidx.navigation3.ui.defaultPredictivePopTransitionSpec
+import androidx.navigation3.ui.defaultTransitionSpec
+import io.github.landrindkjuice.lazy.core.model.AppearanceEvent
 import io.github.landrindkjuice.lazy.core.model.AppearanceSpec
+import io.github.landrindkjuice.lazy.feature.appearance.AppearanceScreen
 import io.github.landrindkjuice.lazy.feature.appearance.AppearanceViewModel
 import io.github.landrindkjuice.lazy.feature.chat.ChatShellScreen
 import io.github.landrindkjuice.lazy.feature.chat.ChatShellViewModel
+import io.github.landrindkjuice.lazy.feature.chat.ModelSheetContent
 import io.github.landrindkjuice.lazy.feature.chat.ShellEvent
 import io.github.landrindkjuice.lazy.feature.chat.ShellUiState
+import io.github.landrindkjuice.lazy.feature.dialogs.PaletteDialogContent
+import io.github.landrindkjuice.lazy.feature.dialogs.SearchDialogContent
 import io.github.landrindkjuice.lazy.feature.drawer.LazyDrawerContent
 import io.github.landrindkjuice.lazy.feature.files.DualFileScreen
-import io.github.landrindkjuice.lazy.feature.appearance.AppearanceScreen
+import io.github.landrindkjuice.lazy.navigation.LazyBottomSheetSceneStrategy
 import io.github.landrindkjuice.lazy.navigation.LazyRoute
 import io.github.landrindkjuice.lazy.ui.design.LazyTheme
 import kotlinx.coroutines.launch
@@ -62,9 +63,11 @@ class MainActivity : ComponentActivity() {
 }
 
 /**
- * Lazy 根壳：
- * - 页面导航 100% 交给 Google 官方 Navigation3 `NavDisplay` + `NavBackStack`（默认官方过渡与预测返回，无手写手势）
- * - 侧边抽屉 100% 交给 Material 3 `ModalNavigationDrawer`（侧滑开关、拖关、遮罩、预测返回由官方组件自管）
+ * Lazy 根壳（交互统一：照 Google 官方 nav3-recipes 范式）：
+ * - 唯一返回栈 `rememberNavBackStack` 同时承载页面、模型底部弹层（BottomSheet 场景）与对话框（Dialog 场景）。
+ * - 所有关闭路径（侧滑返回、返回键、点遮罩、下滑关闭、内容按钮关闭）全部汇聚到同一个 `onBack`（`backStack.removeLastOrNull()`）。
+ * - 过渡与预测返回 100% 用 `NavDisplay` 官方默认配对（不自定义曲线/进度交接），「减少动态」开启时三处统一瞬时切换。
+ * - 抽屉用 M3 `ModalNavigationDrawer` 固定默认手势 + 带 `drawerState` 的 `ModalDrawerSheet`（官方 `DrawerPredictiveBackHandler` 自管返回关抽屉）。
  */
 @Composable
 fun LazyShellApp(
@@ -93,11 +96,11 @@ private fun LazyShellScaffold(
     chatState: ShellUiState,
     appearanceSpec: AppearanceSpec,
     onChatEvent: (ShellEvent) -> Unit,
-    onAppearanceEvent: (io.github.landrindkjuice.lazy.core.model.AppearanceEvent) -> Unit,
+    onAppearanceEvent: (AppearanceEvent) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val view = LocalView.current
-    LaunchedEffect(scheme.background.value, view) {
+    LaunchedEffect(scheme.background.red > 0.5f, view) {
         val window = (view.context as? Activity)?.window
         if (window != null) {
             val controller = WindowInsetsControllerCompat(window, window.decorView)
@@ -106,57 +109,39 @@ private fun LazyShellScaffold(
         }
     }
 
+    val backStack = rememberNavBackStack(LazyRoute.Chat)
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-    val hazeState = rememberHazeState()
     val scope = rememberCoroutineScope()
-    val backStack = remember { NavBackStack<NavKey>(LazyRoute.Chat) }
 
-    val goTo: (LazyRoute) -> Unit = { route ->
+    val popBack: () -> Unit = {
+        if (backStack.size > 1) backStack.removeLastOrNull()
+    }
+
+    // 所有页面/弹层跳转的唯一入口：关闭抽屉并原子更新同一个 backStack
+    val goRoute: (LazyRoute) -> Unit = { route ->
+        scope.launch { drawerState.close() }
         if (route == LazyRoute.Chat) {
-            while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+            if (backStack.size > 1) backStack.removeAll { it != LazyRoute.Chat }
         } else if (backStack.lastOrNull() != route) {
             backStack.add(route)
         }
-        scope.launch { drawerState.close() }
     }
 
-    val predictiveEnabled = appearanceSpec.isPredictiveBackEffective && !appearanceSpec.reducedMotion
+    val sheetStrategy = remember { LazyBottomSheetSceneStrategy<NavKey>() }
+    val dialogStrategy = remember { DialogSceneStrategy<NavKey>() }
 
-    val spatialSpec: FiniteAnimationSpec<IntOffset> = MaterialTheme.motionScheme.defaultSpatialSpec()
-    val forwardTransition = if (appearanceSpec.reducedMotion) {
-        ContentTransform(targetContentEnter = EnterTransition.None, initialContentExit = ExitTransition.None)
-    } else {
-        ContentTransform(
-            targetContentEnter = slideInHorizontally(animationSpec = spatialSpec, initialOffsetX = { it }),
-            initialContentExit = ExitTransition.None,
-        )
-    }
-    val unifiedPopTransition = if (appearanceSpec.reducedMotion) {
-        ContentTransform(targetContentEnter = EnterTransition.None, initialContentExit = ExitTransition.None)
-    } else {
-        ContentTransform(
-            targetContentEnter = EnterTransition.None,
-            initialContentExit = slideOutHorizontally(animationSpec = spatialSpec, targetOffsetX = { it }),
-        )
-    }
-
-    // 抽屉关闭态不拦截左边缘手势（留给系统全局返回）；打开后保留官方拖拽关闭/点遮罩/返回关闭手势
-    val drawerGestures = drawerState.currentValue == DrawerValue.Open || drawerState.targetValue == DrawerValue.Open
     ModalNavigationDrawer(
         drawerState = drawerState,
-        gesturesEnabled = drawerGestures,
-        scrimColor = scheme.scrim.copy(alpha = 0.32f),
         drawerContent = {
-            ModalDrawerSheet(drawerContainerColor = scheme.surfaceContainerLow) {
+            ModalDrawerSheet(
+                drawerState = drawerState,
+                drawerContainerColor = scheme.surfaceContainerLow,
+            ) {
                 LazyDrawerContent(
                     state = chatState,
                     onEvent = onChatEvent,
-                    onNavigate = goTo,
-                    onOpenModelPanel = {
-                        goTo(LazyRoute.Chat)
-                        onChatEvent(ShellEvent.SetModelPanelOpen(true))
-                    },
-                    modifier = Modifier.fillMaxHeight(),
+                    onNavigate = goRoute,
+                    modifier = Modifier.weight(1f),
                 )
             }
         },
@@ -165,17 +150,22 @@ private fun LazyShellScaffold(
         NavDisplay(
             backStack = backStack,
             modifier = Modifier.fillMaxSize(),
-            onBack = {
-                if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
-            },
-            // 全场景（前进/点返回/侧滑返回）默认统一走同一组 M3 官方空间动效推入推出过渡；
-            // 底层页不透明度保持 1 不叠半透明层，彻底消除深色下灰蒙版闪与两套返回不一致。
-            transitionSpec = { forwardTransition },
-            popTransitionSpec = { unifiedPopTransition },
-            predictivePopTransitionSpec = if (predictiveEnabled) {
-                defaultPredictivePopTransitionSpec<NavKey>()
+            onBack = popBack,
+            sceneStrategies = listOf(sheetStrategy, dialogStrategy),
+            transitionSpec = if (appearanceSpec.reducedMotion) {
+                { ContentTransform(targetContentEnter = EnterTransition.None, initialContentExit = ExitTransition.None) }
             } else {
-                { unifiedPopTransition }
+                defaultTransitionSpec<NavKey>()
+            },
+            popTransitionSpec = if (appearanceSpec.reducedMotion) {
+                { ContentTransform(targetContentEnter = EnterTransition.None, initialContentExit = ExitTransition.None) }
+            } else {
+                defaultPopTransitionSpec<NavKey>()
+            },
+            predictivePopTransitionSpec = if (appearanceSpec.reducedMotion) {
+                { ContentTransform(targetContentEnter = EnterTransition.None, initialContentExit = ExitTransition.None) }
+            } else {
+                defaultPredictivePopTransitionSpec<NavKey>()
             },
             entryProvider = entryProvider<NavKey> {
                 entry<LazyRoute.Chat> {
@@ -184,8 +174,7 @@ private fun LazyShellScaffold(
                         appearance = appearanceSpec,
                         onEvent = onChatEvent,
                         onOpenDrawer = { scope.launch { drawerState.open() } },
-                        onNavigate = goTo,
-                        hazeState = hazeState,
+                        onNavigate = goRoute,
                     )
                 }
                 entry<LazyRoute.Files> {
@@ -193,19 +182,45 @@ private fun LazyShellScaffold(
                         state = chatState,
                         appearance = appearanceSpec,
                         onEvent = onChatEvent,
-                        onBack = {
-                            if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
-                        },
-                        onSendToChat = { goTo(LazyRoute.Chat) },
+                        onBack = popBack,
+                        onSendToChat = { goRoute(LazyRoute.Chat) },
                     )
                 }
                 entry<LazyRoute.Appearance> {
                     AppearanceScreen(
                         spec = appearanceSpec,
                         onAppearanceEvent = onAppearanceEvent,
-                        onBack = {
-                            if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+                        onBack = popBack,
+                        onOpenPaletteDialog = { goRoute(LazyRoute.PaletteDialog) },
+                    )
+                }
+                entry<LazyRoute.ModelSheet>(
+                    metadata = LazyBottomSheetSceneStrategy.bottomSheet(),
+                ) {
+                    ModelSheetContent(
+                        state = chatState,
+                        onEvent = onChatEvent,
+                    )
+                }
+                entry<LazyRoute.SearchDialog>(
+                    metadata = DialogSceneStrategy.dialog(),
+                ) {
+                    SearchDialogContent(
+                        state = chatState,
+                        onSelectSession = { title ->
+                            onChatEvent(ShellEvent.SelectSession(title))
+                            goRoute(LazyRoute.Chat)
                         },
+                        onClose = popBack,
+                    )
+                }
+                entry<LazyRoute.PaletteDialog>(
+                    metadata = DialogSceneStrategy.dialog(),
+                ) {
+                    PaletteDialogContent(
+                        spec = appearanceSpec,
+                        onAppearanceEvent = onAppearanceEvent,
+                        onClose = popBack,
                     )
                 }
             },

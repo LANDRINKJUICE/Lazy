@@ -25,8 +25,6 @@ class AppearanceStore(context: Context) {
             monetEnabled = migrated && prefs.getBoolean(KEY_MONET, false),
             uiScale = AppearanceReducer.snapUiScale(prefs.getFloat(KEY_SCALE, 1.0f)),
             cornerRadius = AppearanceReducer.snapRadius(prefs.getFloat(KEY_RADIUS, 12f)),
-            swipeBackEnabled = prefs.getBoolean(KEY_SWIPE, true),
-            predictiveBackEnabled = prefs.getInt(KEY_VERSION, 1) >= STORE_VERSION && prefs.getBoolean(KEY_PRED, false),
             progressiveBlurEnabled = prefs.getBoolean(KEY_BLUR, true),
             blurStrength = AppearanceReducer.clampBlurStrength(prefs.getFloat(KEY_BLUR_STR, 0.6f)),
             monoCommands = prefs.getBoolean(KEY_MONO_CMD, true),
@@ -46,8 +44,6 @@ class AppearanceStore(context: Context) {
             .putBoolean(KEY_MONET, spec.monetEnabled)
             .putFloat(KEY_SCALE, spec.uiScale)
             .putFloat(KEY_RADIUS, spec.cornerRadius)
-            .putBoolean(KEY_SWIPE, spec.swipeBackEnabled)
-            .putBoolean(KEY_PRED, spec.predictiveBackEnabled)
             .putBoolean(KEY_BLUR, spec.progressiveBlurEnabled)
             .putFloat(KEY_BLUR_STR, spec.blurStrength)
             .putBoolean(KEY_MONO_CMD, spec.monoCommands)
@@ -66,8 +62,6 @@ class AppearanceStore(context: Context) {
         private const val KEY_MONET = "monet_enabled"
         private const val KEY_SCALE = "ui_scale"
         private const val KEY_RADIUS = "corner_radius"
-        private const val KEY_SWIPE = "swipe_back"
-        private const val KEY_PRED = "pred_back"
         private const val KEY_BLUR = "progressive_blur"
         private const val KEY_BLUR_STR = "blur_strength"
         private const val KEY_MONO_CMD = "mono_commands"

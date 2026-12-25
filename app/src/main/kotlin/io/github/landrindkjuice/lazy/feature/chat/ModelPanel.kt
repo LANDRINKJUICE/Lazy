@@ -35,7 +35,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import io.github.landrindkjuice.lazy.R
-import io.github.landrindkjuice.lazy.core.model.AppearanceSpec
 import io.github.landrindkjuice.lazy.ui.design.LazyDim
 import io.github.landrindkjuice.lazy.ui.design.LazyMonoFontFamily
 import kotlinx.coroutines.flow.collect
@@ -50,7 +49,6 @@ import kotlin.math.roundToInt
 @Composable
 fun ModelSheetContent(
     state: ShellUiState,
-    appearance: AppearanceSpec,
     onEvent: (ShellEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {

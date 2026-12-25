@@ -34,15 +34,15 @@ class ShellReducerTest {
     }
 
     @Test
-    fun modelPanelStateIsExplicitAndDismissRequestClosesIdempotently() {
+    fun toggleSectionOpensAndClosesSectionsIdempotently() {
         var s = ShellReducer.initialState()
-        s = ShellReducer.reduce(s, ShellEvent.SetModelPanelOpen(true))
-        assertTrue(s.modelPanelOpen)
-        assertEquals(SECTION_MODEL, s.openSection)
-        s = ShellReducer.reduce(s, ShellEvent.SetModelPanelOpen(false))
-        s = ShellReducer.reduce(s, ShellEvent.SetModelPanelOpen(false))
-        assertFalse("ModalBottomSheet 重复回调 onDismissRequest 时幂等关闭", s.modelPanelOpen)
         assertEquals(null, s.openSection)
+        s = ShellReducer.reduce(s, ShellEvent.ToggleSection(SECTION_MODEL))
+        assertEquals(SECTION_MODEL, s.openSection)
+        s = ShellReducer.reduce(s, ShellEvent.ToggleSection(SECTION_MODEL))
+        assertEquals(null, s.openSection)
+        s = ShellReducer.reduce(s, ShellEvent.ToggleSection(SECTION_EFFORT))
+        assertEquals(SECTION_EFFORT, s.openSection)
     }
 
     @Test

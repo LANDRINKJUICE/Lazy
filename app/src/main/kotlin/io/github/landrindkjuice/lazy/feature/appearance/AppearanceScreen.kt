@@ -14,8 +14,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -47,9 +45,6 @@ import io.github.landrindkjuice.lazy.core.model.AppearanceEvent
 import io.github.landrindkjuice.lazy.core.model.AppearanceSpec
 import io.github.landrindkjuice.lazy.core.model.NEUTRAL_ACCENT
 import io.github.landrindkjuice.lazy.core.model.ThemeMode
-import io.github.landrindkjuice.lazy.core.model.argbToHsv
-import io.github.landrindkjuice.lazy.core.model.formatHexColor
-import io.github.landrindkjuice.lazy.core.model.hsvToArgb
 import io.github.landrindkjuice.lazy.ui.design.LazyDim
 import io.github.landrindkjuice.lazy.ui.design.LazyMonoFontFamily
 import io.github.landrindkjuice.lazy.ui.design.LazyTheme
@@ -65,10 +60,10 @@ fun AppearanceScreen(
     spec: AppearanceSpec,
     onAppearanceEvent: (AppearanceEvent) -> Unit,
     onBack: () -> Unit,
+    onOpenPaletteDialog: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    var pickerOpen by remember { mutableStateOf(false) }
     var previewSwitch by remember { mutableStateOf(true) }
 
     Scaffold(
@@ -173,7 +168,7 @@ fun AppearanceScreen(
                     item {
                         FilterChip(
                             selected = false,
-                            onClick = { pickerOpen = true },
+                            onClick = onOpenPaletteDialog,
                             label = { Text("自定义") },
                             leadingIcon = {
                                 Icon(painterResource(R.drawable.ic_lz_palette), contentDescription = null)
@@ -234,7 +229,7 @@ fun AppearanceScreen(
                 )
             }
 
-            // 材质
+            // 材质与动效
             SettingGroup("材质") {
                 ListItem(
                     headlineContent = { Text("渐进模糊") },
@@ -260,26 +255,6 @@ fun AppearanceScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-            }
-
-            // 手势与动效
-            SettingGroup("手势") {
-                ListItem(
-                    headlineContent = { Text("全局侧滑返回") },
-                    trailingContent = {
-                        Switch(checked = spec.swipeBackEnabled, onCheckedChange = { onAppearanceEvent(AppearanceEvent.SetSwipeBackEnabled(it)) })
-                    },
-                )
-                ListItem(
-                    headlineContent = { Text("预测性返回手势") },
-                    trailingContent = {
-                        Switch(
-                            checked = spec.predictiveBackEnabled,
-                            onCheckedChange = { onAppearanceEvent(AppearanceEvent.SetPredictiveBackEnabled(it)) },
-                            enabled = spec.swipeBackEnabled,
-                        )
-                    },
-                )
                 ListItem(
                     headlineContent = { Text("减少动态效果") },
                     trailingContent = {
@@ -291,52 +266,6 @@ fun AppearanceScreen(
             Spacer(modifier = Modifier.height(LazyDim.blockSpacing))
         }
     }
-
-    if (pickerOpen) {
-        CustomColorDialog(
-            initialArgb = if (spec.accentArgb == NEUTRAL_ACCENT) resolveNeutralPreviewArgb() else spec.accentArgb,
-            onSelect = { onAppearanceEvent(AppearanceEvent.SetAccent(it)) },
-            onDismiss = { pickerOpen = false },
-        )
-    }
-}
-
-private fun resolveNeutralPreviewArgb(): Long = 0xFF2563EBL
-
-@Composable
-private fun CustomColorDialog(
-    initialArgb: Long,
-    onSelect: (Long) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val hsv = remember(initialArgb) { argbToHsv(initialArgb) }
-    var h by remember(initialArgb) { mutableStateOf(hsv.first) }
-    var s by remember(initialArgb) { mutableStateOf(hsv.second) }
-    var v by remember(initialArgb) { mutableStateOf(hsv.third) }
-    val currentArgb = hsvToArgb(h, s, v)
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(formatHexColor(currentArgb), fontFamily = LazyMonoFontFamily) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(LazyDim.itemSpacing)) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth().height(LazyDim.colorPreviewHeight),
-                    shape = MaterialTheme.shapes.medium,
-                    color = Color(currentArgb),
-                ) {}
-                Text("H", style = MaterialTheme.typography.labelMedium)
-                Slider(value = h, onValueChange = { h = it; onSelect(hsvToArgb(h, s, v)) }, valueRange = 0f..360f)
-                Text("S", style = MaterialTheme.typography.labelMedium)
-                Slider(value = s, onValueChange = { s = it; onSelect(hsvToArgb(h, s, v)) }, valueRange = 0f..1f)
-                Text("V", style = MaterialTheme.typography.labelMedium)
-                Slider(value = v, onValueChange = { v = it; onSelect(hsvToArgb(h, s, v)) }, valueRange = 0f..1f)
-            }
-        },
-        confirmButton = {
-            Button(onClick = onDismiss) { Text("完成") }
-        },
-    )
 }
 
 @Composable
@@ -356,6 +285,6 @@ private fun SettingGroup(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun AppearanceScreenPreview() {
     LazyTheme(spec = AppearanceSpec()) {
-        AppearanceScreen(spec = AppearanceSpec(), onAppearanceEvent = {}, onBack = {})
+        AppearanceScreen(spec = AppearanceSpec(), onAppearanceEvent = {}, onBack = {}, onOpenPaletteDialog = {})
     }
 }
