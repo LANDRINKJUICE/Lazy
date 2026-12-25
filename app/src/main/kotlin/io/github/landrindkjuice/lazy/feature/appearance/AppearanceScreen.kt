@@ -117,6 +117,7 @@ fun AppearanceScreen(
                     ListItem(
                         headlineContent = { Text("Aa") },
                         trailingContent = { Switch(checked = previewSwitch, onCheckedChange = { previewSwitch = it }) },
+                        colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent, contentColor = scheme.onSurface),
                     )
                 }
             }

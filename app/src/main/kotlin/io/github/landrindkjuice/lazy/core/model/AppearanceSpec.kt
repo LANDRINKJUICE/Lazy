@@ -180,6 +180,6 @@ fun contrastRatio(argb1: Long, argb2: Long): Double {
 /** 在给定背景色上选择对比度更高的前景文字色（白 或 深墨）。 */
 fun contrastForegroundArgb(bgArgb: Long): Long {
     val white = 0xFFFFFFFFL
-    val dark = 0xFF0F172AL
+    val dark = 0xFF171717L
     return if (contrastRatio(white, bgArgb) >= contrastRatio(dark, bgArgb)) white else dark
 }

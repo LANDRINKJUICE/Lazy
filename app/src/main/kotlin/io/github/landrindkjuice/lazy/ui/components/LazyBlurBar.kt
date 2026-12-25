@@ -33,7 +33,7 @@ fun Modifier.lazyBarBlur(
     val style = remember(radius, tintColor, startI, endI) {
         HazeBlurStyle {
             blurRadius(radius)
-            backgroundColor(tintColor.copy(alpha = 0.78f))
+            backgroundColor(tintColor.copy(alpha = 0.94f))
             progressive(
                 HazeProgressive.verticalGradient(
                     startIntensity = startI,
