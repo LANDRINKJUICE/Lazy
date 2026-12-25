@@ -71,7 +71,7 @@ fun LazySwitch(
                         when {
                             !enabled -> colors.muted
                             checked -> colors.accent
-                            else -> colors.border
+                            else -> colors.muted
                         },
                     ),
                 contentAlignment = Alignment.Center,
@@ -83,7 +83,13 @@ fun LazySwitch(
                         modifier = Modifier
                             .size(LazyDim.switchThumb)
                             .clip(shapes.pill)
-                            .background(if (enabled) colors.surface else colors.muted),
+                            .background(
+                                when {
+                                    !enabled -> colors.border
+                                    checked -> colors.onAccent
+                                    else -> colors.textSecondary
+                                },
+                            ),
                         animationSpec = tween(durationMillis = 150),
                     )
                 }

@@ -225,9 +225,9 @@ fun ChatShellScreen(
                     state.sessions.forEach { title ->
                         val active = title == state.currentSession
                         MenuItemRow(
-                            iconRes = if (active) R.drawable.ic_lz_check else R.drawable.ic_lz_chevron_right,
                             text = title,
                             highlight = active,
+                            trailingCheck = active,
                             onClick = { onEvent(ShellEvent.SelectSession(title)) },
                         )
                     }
@@ -252,7 +252,13 @@ fun ChatShellScreen(
 }
 
 @Composable
-private fun MenuItemRow(iconRes: Int, text: String, highlight: Boolean = false, onClick: () -> Unit) {
+private fun MenuItemRow(
+    text: String,
+    onClick: () -> Unit,
+    iconRes: Int? = null,
+    highlight: Boolean = false,
+    trailingCheck: Boolean = false,
+) {
     val colors = LocalLazyColors.current
     val shapes = LocalLazyShapes.current
     Row(
@@ -265,8 +271,15 @@ private fun MenuItemRow(iconRes: Int, text: String, highlight: Boolean = false, 
             .padding(horizontal = LazyDim.s3),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LazyIcon(iconRes, contentDescription = null, size = LazyDim.iconSm, tint = if (highlight) colors.accent else colors.textSecondary)
-        LazyText(text = text, role = LazyTextRole.SM, medium = highlight, modifier = Modifier.padding(start = LazyDim.s2))
+        if (iconRes != null) {
+            LazyIcon(iconRes, contentDescription = null, size = LazyDim.iconSm, tint = colors.textSecondary)
+            LazyText(text = text, role = LazyTextRole.SM, medium = highlight, modifier = Modifier.weight(1f).padding(start = LazyDim.s2))
+        } else {
+            LazyText(text = text, role = LazyTextRole.SM, medium = highlight, modifier = Modifier.weight(1f))
+        }
+        if (trailingCheck) {
+            LazyIcon(R.drawable.ic_lz_check, contentDescription = null, size = LazyDim.iconSm, tint = colors.accent)
+        }
     }
 }
 
@@ -370,7 +383,13 @@ private fun AgentTurnItem(
                             modifier = Modifier.weight(1f).padding(start = LazyDim.s2),
                         )
                         if (step.cost.isNotEmpty()) {
-                            LazyText(text = step.cost, role = LazyTextRole.XS, mono = true, color = colors.textSecondary)
+                            LazyText(
+                                text = step.cost,
+                                role = LazyTextRole.XS,
+                                mono = true,
+                                color = colors.textSecondary,
+                                modifier = Modifier.padding(start = LazyDim.s2),
+                            )
                         }
                         if (!step.running) {
                             LazyIcon(
@@ -378,7 +397,7 @@ private fun AgentTurnItem(
                                 contentDescription = null,
                                 size = LazyDim.iconSm,
                                 tint = colors.textSecondary,
-                                modifier = Modifier.padding(start = LazyDim.s1),
+                                modifier = Modifier.padding(start = LazyDim.s2),
                             )
                         }
                     }
