@@ -254,10 +254,10 @@ fun ChatShellScreen(
 @Composable
 private fun MenuItemRow(
     text: String,
-    onClick: () -> Unit,
     iconRes: Int? = null,
     highlight: Boolean = false,
     trailingCheck: Boolean = false,
+    onClick: () -> Unit,
 ) {
     val colors = LocalLazyColors.current
     val shapes = LocalLazyShapes.current
