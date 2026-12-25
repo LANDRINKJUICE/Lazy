@@ -3,6 +3,11 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val releaseStoreFile = providers.environmentVariable("LAZY_STORE_FILE").orNull
+val releaseStorePassword = providers.environmentVariable("LAZY_STORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("LAZY_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("LAZY_KEY_PASSWORD").orNull
+
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(25)
@@ -25,9 +30,32 @@ android {
         versionName = "0.1.0-shell"
     }
 
+    signingConfigs {
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         debug {
             isMinifyEnabled = false
+            versionNameSuffix = "-debug"
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+            if (releaseStoreFile != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

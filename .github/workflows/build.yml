@@ -46,10 +46,24 @@ jobs:
         shell: bash
         run: sdkmanager --channel=3 "platforms;android-37.2"
 
-      - name: 运行单元测试与 Debug 构建
+      - name: 还原正式版签名证书
+        env:
+          LAZY_KEYSTORE_BASE64: ${{ secrets.LAZY_KEYSTORE_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' "$LAZY_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/lazy-release.keystore"
+          test -s "$RUNNER_TEMP/lazy-release.keystore"
+
+      - name: 运行单元测试与 Release/Debug 双包构建
+        env:
+          LAZY_STORE_FILE: ${{ runner.temp }}/lazy-release.keystore
+          LAZY_STORE_PASSWORD: ${{ secrets.LAZY_STORE_PASSWORD }}
+          LAZY_KEY_ALIAS: ${{ secrets.LAZY_KEY_ALIAS }}
+          LAZY_KEY_PASSWORD: ${{ secrets.LAZY_KEY_PASSWORD }}
         run: >-
           ./gradlew --no-daemon --no-configuration-cache
-          :app:testDebugUnitTest :app:assembleDebug
+          :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
 
       - name: 上传失败诊断报告
         if: failure()
@@ -61,6 +75,14 @@ jobs:
             app/build/test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+      - name: 上传 Release 正式版 APK（推荐安装）
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: lazy-shell-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
 
       - name: 上传 Debug APK
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7

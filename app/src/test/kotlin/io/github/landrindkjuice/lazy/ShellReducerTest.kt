@@ -61,7 +61,7 @@ class ShellReducerTest {
         assertEquals(listOf("GPT-5 mini"), s.visibleModels.map { it.displayName })
 
         s = ShellReducer.reduce(s, ShellEvent.SelectProvider("anthropic"))
-        assertTrue(s.visibleModels.isEmpty(), "搜索关键字未命中 anthropic 时列表应为空而非越界")
+        assertTrue("搜索关键字未命中 anthropic 时列表应为空而非越界", s.visibleModels.isEmpty())
 
         s = ShellReducer.reduce(s, ShellEvent.ChangeModelQuery(""))
         assertTrue(s.visibleModels.all { it.providerId == "anthropic" })
@@ -94,20 +94,20 @@ class ShellReducerTest {
         s = ShellReducer.reduce(s, ShellEvent.NewSession)
         assertFalse(s.drawerOpen)
         assertEquals("新会话", s.currentSession)
-        assertTrue(s.currentEntries.isEmpty(), "新会话必须为空以展示像素宠物")
+        assertTrue("新会话必须为空以展示像素宠物", s.currentEntries.isEmpty())
 
         s = ShellReducer.reduce(s, ShellEvent.SendMessage("第一条消息"))
         assertEquals(1, s.currentEntries.size)
 
         s = ShellReducer.reduce(s, ShellEvent.SelectSession(originalSession))
         assertEquals(originalSession, s.currentSession)
-        assertTrue(s.currentEntries.size > 1, "切回原会话历史仍在")
+        assertTrue("切回原会话历史仍在", s.currentEntries.size > 1)
     }
 
     @Test
     fun toolAndThinkingCollapseTogglesIndependently() {
         var s = ShellReducer.initialState()
-        assertTrue(s.expandedTools.isEmpty(), "工具详情默认必须全部折叠")
+        assertTrue("工具详情默认必须全部折叠", s.expandedTools.isEmpty())
         val defaultExpandedTool = 9202L
         s = ShellReducer.reduce(s, ShellEvent.ToggleTool(defaultExpandedTool))
         assertTrue(defaultExpandedTool in s.expandedTools)
@@ -202,8 +202,8 @@ class ShellReducerTest {
         assertEquals(1, s.currentEntries.size)
 
         s = ShellReducer.reduce(s, ShellEvent.NewSession)
-        assertTrue(s.currentSession != firstTitle, "再次新会话必须生成不同标题的新空会话")
-        assertTrue(s.currentEntries.isEmpty(), "再次新会话必须是空会话触发宠物页")
+        assertTrue("再次新会话必须生成不同标题的新空会话", s.currentSession != firstTitle)
+        assertTrue("再次新会话必须是空会话触发宠物页", s.currentEntries.isEmpty())
     }
 
     @Test
@@ -211,7 +211,7 @@ class ShellReducerTest {
         var s = ShellReducer.initialState()
         s = ShellReducer.reduce(s, ShellEvent.ToggleModelPanel)
         s = ShellReducer.reduce(s, ShellEvent.ClosePopups)
-        assertTrue(s.modelPanelOpen, "关闭 Popup 不应误关 Column 内嵌的模型面板")
+        assertTrue("关闭 Popup 不应误关 Column 内嵌的模型面板", s.modelPanelOpen)
 
         s = ShellReducer.reduce(s, ShellEvent.OpenFiles)
         val key = ShellReducer.fileKey(ShellUiState.SIDE_LEFT, "report.csv")
