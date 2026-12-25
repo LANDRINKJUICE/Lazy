@@ -18,5 +18,7 @@ object LazyDim {
     val drawerMaxWidth = 320.dp
     val colorPreviewHeight = 48.dp   // 调色预览色块宏观高度
     val bottomBarHeight = 64.dp      // 底部操作栏宏观高度
+    val brandIconSize = 40.dp        // 抽屉品牌图标宏观尺寸
+    val drawerTintAlpha = 0.84f      // 抽屉玻璃模糊材质底色不透明度（透感与可读性平衡）
     val blurMaxRadius = 24.dp      // Haze 模糊材质最大半径（非布局间距）
 }

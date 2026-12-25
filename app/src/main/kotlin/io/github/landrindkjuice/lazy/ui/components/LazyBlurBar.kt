@@ -24,16 +24,18 @@ fun Modifier.lazyBarBlur(
     strength: Float,
     tintColor: Color,
     isTopBar: Boolean = true,
+    tintAlpha: Float = 0.96f,
+    uniform: Boolean = false,
 ): Modifier {
     val safeStrength = strength.coerceIn(0f, 1f)
     val radius = LazyDim.blurMaxRadius * safeStrength
-    val startI = if (isTopBar) 1f else 0f
-    val endI = if (isTopBar) 0f else 1f
+    val startI = if (uniform || isTopBar) 1f else 0f
+    val endI = if (uniform || !isTopBar) 1f else 0f
 
-    val style = remember(radius, tintColor, startI, endI) {
+    val style = remember(radius, tintColor, tintAlpha, startI, endI) {
         HazeBlurStyle {
             blurRadius(radius)
-            backgroundColor(tintColor.copy(alpha = 0.94f))
+            backgroundColor(tintColor.copy(alpha = tintAlpha))
             progressive(
                 HazeProgressive.verticalGradient(
                     startIntensity = startI,

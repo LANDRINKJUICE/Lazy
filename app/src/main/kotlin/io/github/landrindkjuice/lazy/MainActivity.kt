@@ -11,6 +11,8 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +25,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import dev.chrisbanes.haze.rememberHazeState
+import io.github.landrindkjuice.lazy.ui.components.lazyBarBlur
+import io.github.landrindkjuice.lazy.ui.design.LazyDim
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -103,6 +109,7 @@ private fun LazyShellScaffold(
     }
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val hazeState = rememberHazeState()
     val scope = rememberCoroutineScope()
     val backStack = remember { NavBackStack<NavKey>(LazyRoute.Chat) }
 
@@ -117,18 +124,40 @@ private fun LazyShellScaffold(
 
     val predictiveEnabled = appearanceSpec.isPredictiveBackEffective && !appearanceSpec.reducedMotion
 
+    // 抽屉关闭态不拦截左边缘手势（留给系统全局返回）；打开后保留官方拖拽关闭/点遮罩/返回关闭手势
+    val drawerGestures = drawerState.currentValue == DrawerValue.Open || drawerState.targetValue == DrawerValue.Open
     ModalNavigationDrawer(
         drawerState = drawerState,
-        gesturesEnabled = backStack.lastOrNull() == LazyRoute.Chat,
+        gesturesEnabled = drawerGestures,
         scrimColor = scheme.scrim.copy(alpha = 0.32f),
         drawerContent = {
-            ModalDrawerSheet(drawerContainerColor = scheme.surfaceContainerLow) {
-                LazyDrawerContent(
-                    state = chatState,
-                    onEvent = onChatEvent,
-                    onNavigate = goTo,
-                    modifier = Modifier.weight(1f),
-                )
+            ModalDrawerSheet(drawerContainerColor = Color.Transparent) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .then(if (!appearanceSpec.progressiveBlurEnabled) Modifier.background(scheme.surfaceContainerLow) else Modifier)
+                            .lazyBarBlur(
+                                hazeState = hazeState,
+                                enabled = appearanceSpec.progressiveBlurEnabled,
+                                strength = appearanceSpec.blurStrength,
+                                tintColor = scheme.surface,
+                                isTopBar = true,
+                                tintAlpha = LazyDim.drawerTintAlpha,
+                                uniform = true,
+                            ),
+                    )
+                    LazyDrawerContent(
+                        state = chatState,
+                        onEvent = onChatEvent,
+                        onNavigate = goTo,
+                        onOpenModelPanel = {
+                            goTo(LazyRoute.Chat)
+                            onChatEvent(ShellEvent.SetModelPanelOpen(true))
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         },
         modifier = Modifier.fillMaxSize(),
@@ -162,6 +191,7 @@ private fun LazyShellScaffold(
                         onEvent = onChatEvent,
                         onOpenDrawer = { scope.launch { drawerState.open() } },
                         onNavigate = goTo,
+                        hazeState = hazeState,
                     )
                 }
                 entry<LazyRoute.Files> {

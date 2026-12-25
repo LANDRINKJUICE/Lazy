@@ -10,48 +10,51 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedIconButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.landrindkjuice.lazy.R
@@ -63,9 +66,11 @@ import io.github.landrindkjuice.lazy.ui.design.LazyDim
 import io.github.landrindkjuice.lazy.ui.design.LazyMonoFontFamily
 
 /**
- * 会话首页：宏观布局完全由 M3 官方 Scaffold / TopAppBar / ModalBottomSheet / DropdownMenu /
- * ListItem / OutlinedTextField / Switch / InputChip / IconButton 搭配构成。
- * 组件内部的字阶、行距、图标间距由内建 M3 规范决定，不手写内部对齐 padding。
+ * 会话首页宏观组装（全 M3 官方组件）：
+ * - 顶栏 CenterAlignedTopAppBar：左菜单图标 / 中间当前模型选择按钮（点开统一模型底部弹层）/ 右侧新会话图标
+ * - 中间聊天流（ListItem 折叠工具与思考、M3 官方行距）
+ * - 底部一张 OutlinedCard 收进：带名字的快捷 AssistChip 行 → 附件 InputChip → 无边框输入框 → 底排（左 + 右发送）
+ * - 模型设置统一走 M3 ModalBottomSheet（下滑/遮罩/返回关闭官方自管）
  */
 @Composable
 fun ChatShellScreen(
@@ -75,14 +80,11 @@ fun ChatShellScreen(
     onOpenDrawer: () -> Unit,
     onNavigate: (LazyRoute) -> Unit,
     modifier: Modifier = Modifier,
+    hazeState: HazeState = rememberHazeState(),
 ) {
     val scheme = MaterialTheme.colorScheme
-    val hazeState = rememberHazeState()
     val listState = rememberLazyListState()
     val inputFieldState = rememberTextFieldState()
-
-    var sessionMenuOpen by remember { mutableStateOf(false) }
-    var overflowOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.currentEntries.size, state.currentSession) {
         if (state.currentEntries.isNotEmpty()) {
@@ -98,129 +100,102 @@ fun ChatShellScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize().background(scheme.background)) {
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            topBar = {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .then(
-                                if (appearance.progressiveBlurEnabled) {
-                                    Modifier.lazyBarBlur(
-                                        hazeState = hazeState,
-                                        enabled = true,
-                                        strength = appearance.blurStrength,
-                                        tintColor = scheme.background,
-                                        isTopBar = true,
-                                    )
-                                } else {
-                                    Modifier.background(scheme.background)
-                                },
-                            ),
-                    )
-                    TopAppBar(
-                        title = {
-                            Box {
-                                Text(
-                                    text = state.currentSession,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.clickable { sessionMenuOpen = true },
+    Scaffold(
+        modifier = modifier.fillMaxSize().background(scheme.background),
+        topBar = {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .then(
+                            if (appearance.progressiveBlurEnabled) {
+                                Modifier.lazyBarBlur(
+                                    hazeState = hazeState,
+                                    enabled = true,
+                                    strength = appearance.blurStrength,
+                                    tintColor = scheme.background,
+                                    isTopBar = true,
+                                    tintAlpha = 0.96f,
                                 )
-                                DropdownMenu(
-                                    expanded = sessionMenuOpen,
-                                    onDismissRequest = { sessionMenuOpen = false },
-                                ) {
-                                    state.sessions.forEach { title ->
-                                        val active = title == state.currentSession
-                                        val trail: (@Composable () -> Unit)? = if (active) {
-                                            { Icon(painter = painterResource(R.drawable.ic_lz_check), contentDescription = null) }
-                                        } else {
-                                            null
-                                        }
-                                        DropdownMenuItem(
-                                            text = { Text(title) },
-                                            trailingIcon = trail,
-                                            onClick = {
-                                                onEvent(ShellEvent.SelectSession(title))
-                                                sessionMenuOpen = false
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                        },
-                        navigationIcon = {
-                            IconButton(onClick = onOpenDrawer) {
-                                Icon(painter = painterResource(R.drawable.ic_lz_menu), contentDescription = "会话菜单")
-                            }
-                        },
-                        actions = {
-                            Box {
-                                IconButton(onClick = { overflowOpen = true }) {
-                                    Icon(painter = painterResource(R.drawable.ic_lz_ellipsis_vertical), contentDescription = "扩展菜单")
-                                }
-                                DropdownMenu(
-                                    expanded = overflowOpen,
-                                    onDismissRequest = { overflowOpen = false },
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text("外观主题") },
-                                        leadingIcon = { Icon(painterResource(R.drawable.ic_lz_palette), contentDescription = null) },
-                                        onClick = { overflowOpen = false; onNavigate(LazyRoute.Appearance) },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("双栏文件") },
-                                        leadingIcon = { Icon(painterResource(R.drawable.ic_lz_folder), contentDescription = null) },
-                                        onClick = { overflowOpen = false; onNavigate(LazyRoute.Files) },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("新会话") },
-                                        leadingIcon = { Icon(painterResource(R.drawable.ic_lz_plus), contentDescription = null) },
-                                        onClick = { overflowOpen = false; onEvent(ShellEvent.NewSession) },
-                                    )
-                                }
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color.Transparent,
-                            scrolledContainerColor = Color.Transparent,
+                            } else {
+                                Modifier.background(scheme.background)
+                            },
                         ),
-                    )
-                }
-            },
-            bottomBar = {
-                Surface(color = scheme.surface) {
+                )
+                CenterAlignedTopAppBar(
+                    title = {
+                        TextButton(onClick = { onEvent(ShellEvent.SetModelPanelOpen(true)) }) {
+                            Text(
+                                text = state.currentModelName,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
+                            Icon(painterResource(R.drawable.ic_lz_chevron_down), contentDescription = null)
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onOpenDrawer) {
+                            Icon(painterResource(R.drawable.ic_lz_menu), contentDescription = "会话菜单")
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { onEvent(ShellEvent.NewSession) }) {
+                            Icon(painterResource(R.drawable.ic_lz_plus), contentDescription = "新会话")
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent,
+                    ),
+                )
+            }
+        },
+        bottomBar = {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = LazyDim.screenPadding, vertical = LazyDim.itemSpacing),
+            ) {
+                OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .imePadding()
-                            .padding(horizontal = LazyDim.screenPadding, vertical = LazyDim.tightSpacing),
-                        verticalArrangement = Arrangement.spacedBy(LazyDim.tightSpacing),
+                            .padding(LazyDim.itemSpacing),
+                        verticalArrangement = Arrangement.spacedBy(LazyDim.itemSpacing),
                     ) {
+                        // 输入卡片顶部：带名字的快捷功能入口（不再裸图标猜含义）
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(LazyDim.itemSpacing)) {
                             item {
-                                OutlinedIconButton(onClick = { onNavigate(LazyRoute.Files) }) {
-                                    Icon(painterResource(R.drawable.ic_lz_folder), contentDescription = "双栏文件")
-                                }
+                                AssistChip(
+                                    onClick = { onNavigate(LazyRoute.Files) },
+                                    label = { Text("文件") },
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_lz_folder), contentDescription = null) },
+                                )
                             }
                             item {
-                                OutlinedIconButton(onClick = { onNavigate(LazyRoute.Appearance) }) {
-                                    Icon(painterResource(R.drawable.ic_lz_palette), contentDescription = "外观主题")
-                                }
+                                AssistChip(
+                                    onClick = { onEvent(ShellEvent.AddAttachment("screenshot_sample.png")) },
+                                    label = { Text("图片") },
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_lz_image), contentDescription = null) },
+                                )
                             }
                             item {
-                                OutlinedIconButton(onClick = { onEvent(ShellEvent.AddAttachment("screenshot_sample.png")) }) {
-                                    Icon(painterResource(R.drawable.ic_lz_image), contentDescription = "添加示例附件")
-                                }
+                                AssistChip(
+                                    onClick = { onEvent(ShellEvent.SetModelPanelOpen(true)) },
+                                    label = { Text("模型") },
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_lz_cpu), contentDescription = null) },
+                                )
                             }
                             item {
-                                OutlinedIconButton(onClick = { onEvent(ShellEvent.SetModelPanelOpen(!state.modelPanelOpen)) }) {
-                                    Icon(painterResource(R.drawable.ic_lz_cpu), contentDescription = "模型与思考设置")
-                                }
+                                AssistChip(
+                                    onClick = { onNavigate(LazyRoute.Appearance) },
+                                    label = { Text("外观") },
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_lz_palette), contentDescription = null) },
+                                )
                             }
                         }
 
@@ -239,56 +214,66 @@ fun ChatShellScreen(
                             }
                         }
 
-                        OutlinedTextField(
+                        // 无边框内嵌输入框（外卡统一提供边框与圆角，避免框中框）
+                        BasicTextField(
                             state = inputFieldState,
-                            modifier = Modifier.fillMaxWidth(),
-                            placeholder = { Text("发消息…") },
-                            lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 4),
-                            textStyle = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = LazyDim.itemSpacing),
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
+                            lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 2, maxHeightInLines = 5),
+                            cursorBrush = SolidColor(scheme.primary),
+                            decorator = TextFieldDecorator { innerTextField ->
+                                Box(modifier = Modifier.fillMaxWidth()) {
+                                    if (inputFieldState.text.isEmpty()) {
+                                        Text(
+                                            text = "发消息…",
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = scheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    innerTextField()
+                                }
+                            },
                         )
 
+                        // 底排工具收进卡片内：左加号、右发送，中间留白不堆按钮
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(LazyDim.itemSpacing),
                         ) {
                             IconButton(onClick = { onEvent(ShellEvent.AddAttachment("screenshot_sample.png")) }) {
                                 Icon(painterResource(R.drawable.ic_lz_plus), contentDescription = "添加附件")
                             }
-                            IconButton(onClick = { onEvent(ShellEvent.SetModelPanelOpen(!state.modelPanelOpen)) }) {
-                                Icon(painterResource(R.drawable.ic_lz_cpu), contentDescription = "模型面板")
-                            }
-                            Box(modifier = Modifier.weight(1f))
+                            Spacer(modifier = Modifier.weight(1f))
                             FilledIconButton(onClick = doSend) {
                                 Icon(painterResource(R.drawable.ic_lz_arrow_up), contentDescription = "发送")
                             }
                         }
                     }
                 }
-            },
-        ) { innerPadding ->
-            Box(modifier = Modifier.fillMaxSize()) {
-                if (state.currentEntries.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxSize().hazeSource(hazeState)) {
-                        PetEmptyView(modifier = Modifier.fillMaxSize().padding(top = innerPadding.calculateTopPadding()))
-                    }
-                } else {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize().hazeSource(hazeState),
-                        contentPadding = PaddingValues(
-                            top = innerPadding.calculateTopPadding() + LazyDim.itemSpacing,
-                            bottom = innerPadding.calculateBottomPadding() + LazyDim.blockSpacing,
-                            start = LazyDim.screenPadding,
-                            end = LazyDim.screenPadding,
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(LazyDim.blockSpacing),
-                    ) {
-                        items(items = state.currentEntries, key = { it.id }) { entry ->
-                            when (entry) {
-                                is ChatEntry.UserBubble -> UserBubbleItem(entry)
-                                is ChatEntry.AgentTurn -> AgentTurnItem(entry, state, appearance, onEvent)
-                            }
+            }
+        },
+    ) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (state.currentEntries.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize().hazeSource(hazeState)) {
+                    PetEmptyView(modifier = Modifier.fillMaxSize().padding(top = innerPadding.calculateTopPadding()))
+                }
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize().hazeSource(hazeState),
+                    contentPadding = PaddingValues(
+                        top = innerPadding.calculateTopPadding() + LazyDim.itemSpacing,
+                        bottom = innerPadding.calculateBottomPadding() + LazyDim.itemSpacing,
+                        start = LazyDim.screenPadding,
+                        end = LazyDim.screenPadding,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(LazyDim.blockSpacing),
+                ) {
+                    items(items = state.currentEntries, key = { it.id }) { entry ->
+                        when (entry) {
+                            is ChatEntry.UserBubble -> UserBubbleItem(entry)
+                            is ChatEntry.AgentTurn -> AgentTurnItem(entry, state, appearance, onEvent)
                         }
                     }
                 }
@@ -351,7 +336,7 @@ private fun AgentTurnItem(
                         contentDescription = null,
                     )
                 },
-                colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent, contentColor = scheme.onSurface),
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent, contentColor = scheme.onSurface),
                 modifier = Modifier.clickable { onEvent(ShellEvent.SetThinkingExpanded(entry.id, !open)) },
             )
             if (open) {
@@ -394,7 +379,7 @@ private fun AgentTurnItem(
                         }
                     }
                 },
-                colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent, contentColor = scheme.onSurface),
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent, contentColor = scheme.onSurface),
                 modifier = Modifier.clickable(enabled = !step.running) {
                     onEvent(ShellEvent.SetToolExpanded(step.id, !open))
                 },
