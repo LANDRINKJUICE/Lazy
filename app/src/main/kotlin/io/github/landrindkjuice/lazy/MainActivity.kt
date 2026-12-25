@@ -34,10 +34,12 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation3.runtime.NavKey
-import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.runtime.rememberNavBackStack
-import androidx.navigation3.ui.NavDisplay
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.nav.core.NavDisplay
+import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
+import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
+import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
+import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import io.github.landrindkjuice.lazy.core.model.AppearanceEvent
 import io.github.landrindkjuice.lazy.core.model.AppearanceSpec
 import io.github.landrindkjuice.lazy.feature.appearance.AppearanceScreen
@@ -50,9 +52,7 @@ import io.github.landrindkjuice.lazy.feature.chat.ShellUiState
 import io.github.landrindkjuice.lazy.feature.drawer.LazyDrawerContent
 import io.github.landrindkjuice.lazy.feature.files.DualFileScreen
 import io.github.landrindkjuice.lazy.navigation.LazyRoute
-import io.github.landrindkjuice.lazy.navigation.LazyTransitions
 import io.github.landrindkjuice.lazy.ui.design.LazyTheme
-import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -65,14 +65,14 @@ class MainActivity : ComponentActivity() {
 }
 
 /**
- * 分层交互契约（清晰互不跨层触发）：
- * - **页面导航层**（Navigation3 `NavDisplay` + `rememberNavBackStack`）：只管理 `Chat`、`Files`、`Appearance` 三个整页。
- *   页面过渡统一为有限时长横向推入推出（普通返回与预测返回同一工厂），只有进出页面才动 `backStack`。
- * - **弹窗/弹层浮层**（M3 原生组件原地自管）：模型底部弹层挂在根层 `ModalBottomSheet`（由 `modelPanelOpen` 布尔驱动），
- *   搜索/附件来源/调色盘由各组件内部本地 `AlertDialog` 驱动。所有弹层在自己的窗口内处理返回/手势/点外关闭，
- *   **绝不修改 `backStack`，因此开关弹层时底层页面原地不动、零转场、零跨层干扰**。
- * - **侧边抽屉**（M3 `ModalNavigationDrawer`）：固定默认手势参数（不动态切换），使用带 `drawerState` 的 `ModalDrawerSheet`
- *   由官方接管抽屉的返回与预测返回。
+ * Lazy 根壳（上游成熟导航引擎 + M3 原生弹层自管 + 玻璃材质保留）：
+ * - **导航与侧滑返回**：使用上游 `miuix-nav` `NavDisplay`（KernelSU / Eta 同款引擎），过渡与跟手全部采用库内置
+ *   `NavTransitions.MiuixDefault` 与 `entry(swipeDismiss = ...)`，零手写动画曲线与手势代码；
+ *   子页开启横向跟手推出返回（`LeftToRight`），根页 `None`。
+ * - **抽屉不跟侧滑返回抢手势**：抽屉固定 `gesturesEnabled = false` 不占左缘手势，点左上菜单打开；
+ *   打开后由 M3 带 `drawerState` 的 `ModalDrawerSheet` 自管返回关闭、点遮罩关闭与点条目跳转关闭。
+ * - **弹层不触发页面转场**：模型底部弹层用根层 M3 `ModalBottomSheet`（本地业务布尔驱动，独立窗口自管关闭手势），
+ *   搜索/调色盘/附件来源用各组件内 M3 `AlertDialog` 本地自管；开关弹层绝不改动导航栈，底层页面原地不动。
  */
 @Composable
 fun LazyShellApp(
@@ -115,11 +115,12 @@ private fun LazyShellScaffold(
         }
     }
 
-    val backStack = rememberNavBackStack(LazyRoute.Chat)
+    // miuix 内置可保存返回栈（T 显式指定为 LazyRoute 密封层级，保证序列化器覆盖全部三个子类型）
+    val backStack = rememberNavBackStack<LazyRoute>(LazyRoute.Chat)
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
 
-    // 官方系统图片选择器：结果回来只追加附件数据，不修改导航栈、不触发页面跳转
+    // 官方系统图片选择器：结果回来只追加附件数据，不动导航栈、不触发页面跳转
     val pickImageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         if (uri != null) {
             onChatEvent(ShellEvent.AddAttachment(queryImageDisplayName(context, uri)))
@@ -130,7 +131,6 @@ private fun LazyShellScaffold(
         if (backStack.size > 1) backStack.removeLastOrNull()
     }
 
-    // 只处理三个整页的路由跳转；所有切换一次性同步修改列表
     val goPage: (LazyRoute) -> Unit = { route ->
         scope.launch { drawerState.close() }
         if (route == LazyRoute.Chat) {
@@ -142,6 +142,7 @@ private fun LazyShellScaffold(
 
     ModalNavigationDrawer(
         drawerState = drawerState,
+        gesturesEnabled = false,
         drawerContent = {
             ModalDrawerSheet(
                 drawerState = drawerState,
@@ -167,44 +168,41 @@ private fun LazyShellScaffold(
                 backStack = backStack,
                 modifier = Modifier.fillMaxSize(),
                 onBack = popBack,
-                transitionSpec = { LazyTransitions.forward(appearanceSpec.reducedMotion) },
-                popTransitionSpec = { LazyTransitions.pop(appearanceSpec.reducedMotion) },
-                predictivePopTransitionSpec = { LazyTransitions.pop(appearanceSpec.reducedMotion) },
-                entryProvider = entryProvider<NavKey> {
-                    entry<LazyRoute.Chat> {
-                        ChatShellScreen(
-                            state = chatState,
-                            appearance = appearanceSpec,
-                            onEvent = onChatEvent,
-                            onOpenDrawer = { scope.launch { drawerState.open() } },
-                            onNavigate = goPage,
-                            onPickImage = {
-                                pickImageLauncher.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                                )
-                            },
-                        )
-                    }
-                    entry<LazyRoute.Files> {
-                        DualFileScreen(
-                            state = chatState,
-                            appearance = appearanceSpec,
-                            onEvent = onChatEvent,
-                            onBack = popBack,
-                            onSendToChat = { goPage(LazyRoute.Chat) },
-                        )
-                    }
-                    entry<LazyRoute.Appearance> {
-                        AppearanceScreen(
-                            spec = appearanceSpec,
-                            onAppearanceEvent = onAppearanceEvent,
-                            onBack = popBack,
-                        )
-                    }
-                },
-            )
+                effects = NavDisplayEffects(cornerClipRadius = rememberNavSystemCornerRadius()),
+            ) {
+                entry<LazyRoute.Chat>(swipeDismiss = NavSwipeDirection.None) { _ ->
+                    ChatShellScreen(
+                        state = chatState,
+                        appearance = appearanceSpec,
+                        onEvent = onChatEvent,
+                        onOpenDrawer = { scope.launch { drawerState.open() } },
+                        onNavigate = goPage,
+                        onPickImage = {
+                            pickImageLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                            )
+                        },
+                    )
+                }
+                entry<LazyRoute.Files>(swipeDismiss = NavSwipeDirection.LeftToRight) { _ ->
+                    DualFileScreen(
+                        state = chatState,
+                        appearance = appearanceSpec,
+                        onEvent = onChatEvent,
+                        onBack = popBack,
+                        onSendToChat = { goPage(LazyRoute.Chat) },
+                    )
+                }
+                entry<LazyRoute.Appearance>(swipeDismiss = NavSwipeDirection.LeftToRight) { _ ->
+                    AppearanceScreen(
+                        spec = appearanceSpec,
+                        onAppearanceEvent = onAppearanceEvent,
+                        onBack = popBack,
+                    )
+                }
+            }
 
-            // 根层模型底部弹层：原地覆盖在任何当前页面之上，不切换 backStack，底层页面不动
+            // 根层模型底部弹层：原地覆盖在当前页面之上，不切换导航栈，底层页面不动
             if (chatState.modelPanelOpen) {
                 ModalBottomSheet(
                     onDismissRequest = { onChatEvent(ShellEvent.SetModelPanelOpen(false)) },
