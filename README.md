@@ -1,39 +1,39 @@
 # Lazy
 
-Local-first Android AI agent shell — clean minimalist black & white / neutral palette.
+Local-first Android AI agent built from scratch — a clean, monochrome-neutral shell for delegating tasks and watching an agent work.
 
-## Current stage: UI Shell
+## Current stage: Focused UI Shell (Session Home first)
 
-Interactive shell driven by local sample data (model APIs and Linux runtime are not connected yet).
+The UI shell is being rebuilt cleanly from scratch, starting with **one polished session home screen** before expanding further UI piece by piece.
 
-### Architecture & design system
+### Design language & component principles
 
-A single upstream design and interaction system is applied consistently — macro layout blocks are composed by Lazy, while internal component spacing, typography, icon gaps, and gestures are left to upstream components:
+A single, consistent visual specification drives layout, spacing, materials and motion:
 
-- **Material 3 (`1.5.0`, via Compose BOM `2026.12.00`)**: official `Scaffold`, `TopAppBar`, `ListItem`, `ModalNavigationDrawer` / `NavigationDrawerItem`, `ModalBottomSheet`, `DropdownMenu`, `AlertDialog`, `Switch`, `Slider`, `SingleChoiceSegmentedButtonRow` / `SegmentedButton`, `FilterChip`, `InputChip`, `Button` / `IconButton`, `Card` / `Surface`, dividers, and default M3 `Typography` scale.
-- **Navigation (`miuix-nav` `0.9.5-rc01`, Apache-2.0 upstream navigation engine used by KernelSU Manager)**: library-built-in `NavTransitions.MiuixDefault` transitions and finger-following predictive/swipe-back (`swipeDismiss`), `@Serializable` routes saved via `rememberNavBackStack`, no hand-written transition curves. Material 3 native `ModalBottomSheet` and `AlertDialog` manage their own overlays in separate windows so opening/closing an overlay never animates the page beneath it. Side drawer uses Material 3 `ModalNavigationDrawer` with edge-swipe disabled so back-edge swipes belong solely to back navigation.
-- **Neutral pure grayscale color tokens**: pure black (`#000000`) / graphite (`#0D0D0D`) dark palette and white/neutral light palette with transparent `surfaceTint` (no blue/purple tint). Default accent is adaptive neutral black/white; optional color swatches and HSV custom picker recolor primary roles.
-- **Typography**: default M3 `Typography` for UI; `IBM Plex Mono` for commands, paths, parameters and numeric readouts. Stroke icons are from Lucide.
+- **Anatomy**: [shadcn/ui](https://github.com/shadcn-ui/ui) component structure and semantics (`MIT`).
+- **Scale & neutrals**: [Tailwind CSS](https://tailwindcss.com/) spacing/size scale and `neutral` pure grayscale palette (chroma-zero, no blue/purple tint; default black/white adaptive accent).
+- **Numbers, materials & motion**: [Microsoft Fluent 2 / Fluent UI tokens](https://github.com/microsoft/fluentui) motion curves, durations, corner radii and material layering (solid surfaces for persistent content, subtle glass blur reserved for floating panels/menus, dim scrim behind modal sheets).
+- **Typography & icons**: System default sans-serif font for UI and system monospace font for commands/code (no bundled custom font files); [Lucide](https://lucide.dev/) stroke icons (`ISC`).
+- **Components & gestures**: components are composed from upstream interaction primitives and animation APIs rather than custom hand-written gesture handlers; component micro-animations (press feedback, switch thumb travel, expand/collapse, sheet/dialog enter-exit) follow the shared Fluent motion spec.
 
-### Appearance settings
+### Session home layout (first milestone)
 
-Reachable from the top-right menu, bottom quick strip palette icon, or side drawer:
-
-- Light / dark / follow-system mode, Monet wallpaper color switch, pure black background toggle.
-- Color swatch chips ("黑白" neutral + presets) and custom HSV color dialog.
-- UI scale and corner radius sliders.
-- Body font (sans / mono) and command mono-font switch.
-- Progressive blur toggle and blur strength slider (`Haze` glass blur on the top bar, enabled by default).
-- Reduced motion switch.
-- Settings persist locally and apply immediately.
+- **Top bar**: left menu button (`panel-left`) + left-aligned session title, mirrored right overflow button (`⋮`). Tapping `⋮` morphs the button itself into an anchored acrylic-glass floating card (official Compose `SharedTransitionLayout` + `sharedBounds` container transform with spring physics — button and card are one continuous object, the `⋮` icon fades away on open and returns on close, never a full-screen page).
+- **Conversation stream**: user bubbles on the right, frameless assistant text, compact collapsible tool-command lines (command title visible by default, details expand in place) and a collapsed thinking row.
+- **Quick action bar above composer**: a horizontally scrollable (`LazyRow`) row of uniform icon + label pills (`文件`, `模型`, `语音` by default). Built on a pluggable `QuickAction` registry with a single `StateFlow` source of truth. Users add or remove pills in a non-full-screen "自定义快捷栏" floating card (`+`/`−` in the feature pool) and long-press drag to reorder (both inside that card and directly on the bar); changes apply immediately with animated item transitions (`sh.calvin.reorderable` `3.1.0`, Apache-2.0) and persist locally.
+- **Composer**: a slim outlined field with a `+` attachment button on the left (folder / system photo picker) and a default send (`↑`) button on the right. The `+` / right button positions never jump between states.
+- **Non-blocking orthogonal states**:
+  - The `语音` pill toggles voice dictation (transcribed text streams directly into the composer draft); voice capture and agent execution never compete for the same stop button.
+  - The right composer button is driven only by agent execution state: send (`↑`) when idle, stop (`■`) while the agent is running.
+  - Tapping `模型` opens an acrylic-glass bottom sheet with provider chips, model search/list, reasoning effort and sub-agent toggle; dismissing it leaves the underlying conversation untouched.
 
 ## Build
 
-Builds and unit tests run in GitHub Actions (`.github/workflows/build.yml`).
+Builds and unit tests run in GitHub Actions (`.github/workflows/build.yml`); local development intentionally performs static checks only and does not run Gradle builds locally.
 
-- `lazy-shell-release-apk` — signed, R8-minified release APK (recommended; fixed signing certificate for in-place updates).
+- `lazy-shell-release-apk` — signed, R8-minified release APK with a persistent signing certificate (in-place updates supported).
 - `lazy-shell-debug-apk` — debug build.
 
 ## License
 
-GPL-3.0 (`LICENSE`). Bundled asset notices under `app/src/main/assets/licenses/` (Lucide icons ISC, IBM Plex Mono SIL OFL-1.1). AndroidX Material3 / Navigation3 Apache-2.0; Haze Apache-2.0.
+GPL-3.0 (`LICENSE`). Bundled icon notice under `app/src/main/assets/licenses/` (Lucide icons ISC). Third-party Kotlin libraries: Reorderable (Apache-2.0) and Haze (Apache-2.0). Typography uses system default fonts.

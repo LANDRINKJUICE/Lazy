@@ -36,10 +36,3 @@ data class ModelItem(
     val providerId: String,
     val displayName: String,
 )
-
-data class FileItem(
-    val name: String,
-    val isFolder: Boolean,
-    val subInfo: String,
-    val isUp: Boolean = false,
-)
