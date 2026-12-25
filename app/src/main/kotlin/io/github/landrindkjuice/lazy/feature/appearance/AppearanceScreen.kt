@@ -14,6 +14,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -45,6 +47,9 @@ import io.github.landrindkjuice.lazy.core.model.AppearanceEvent
 import io.github.landrindkjuice.lazy.core.model.AppearanceSpec
 import io.github.landrindkjuice.lazy.core.model.NEUTRAL_ACCENT
 import io.github.landrindkjuice.lazy.core.model.ThemeMode
+import io.github.landrindkjuice.lazy.core.model.argbToHsv
+import io.github.landrindkjuice.lazy.core.model.formatHexColor
+import io.github.landrindkjuice.lazy.core.model.hsvToArgb
 import io.github.landrindkjuice.lazy.ui.design.LazyDim
 import io.github.landrindkjuice.lazy.ui.design.LazyMonoFontFamily
 import io.github.landrindkjuice.lazy.ui.design.LazyTheme
@@ -60,11 +65,11 @@ fun AppearanceScreen(
     spec: AppearanceSpec,
     onAppearanceEvent: (AppearanceEvent) -> Unit,
     onBack: () -> Unit,
-    onOpenPaletteDialog: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     var previewSwitch by remember { mutableStateOf(true) }
+    var pickerOpen by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -168,7 +173,7 @@ fun AppearanceScreen(
                     item {
                         FilterChip(
                             selected = false,
-                            onClick = onOpenPaletteDialog,
+                            onClick = { pickerOpen = true },
                             label = { Text("自定义") },
                             leadingIcon = {
                                 Icon(painterResource(R.drawable.ic_lz_palette), contentDescription = null)
@@ -266,6 +271,37 @@ fun AppearanceScreen(
             Spacer(modifier = Modifier.height(LazyDim.blockSpacing))
         }
     }
+
+    if (pickerOpen) {
+        val initial = if (spec.accentArgb == NEUTRAL_ACCENT) 0xFF2563EBL else spec.accentArgb
+        val hsv = remember(initial) { argbToHsv(initial) }
+        var h by remember(initial) { mutableStateOf(hsv.first) }
+        var sat by remember(initial) { mutableStateOf(hsv.second) }
+        var v by remember(initial) { mutableStateOf(hsv.third) }
+        val currentArgb = hsvToArgb(h, sat, v)
+        AlertDialog(
+            onDismissRequest = { pickerOpen = false },
+            title = { Text(formatHexColor(currentArgb), fontFamily = LazyMonoFontFamily) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(LazyDim.itemSpacing)) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().height(LazyDim.colorPreviewHeight),
+                        shape = MaterialTheme.shapes.medium,
+                        color = Color(currentArgb),
+                    ) {}
+                    Text("H", style = MaterialTheme.typography.labelMedium)
+                    Slider(value = h, onValueChange = { h = it; onAppearanceEvent(AppearanceEvent.SetAccent(hsvToArgb(h, sat, v))) }, valueRange = 0f..360f)
+                    Text("S", style = MaterialTheme.typography.labelMedium)
+                    Slider(value = sat, onValueChange = { sat = it; onAppearanceEvent(AppearanceEvent.SetAccent(hsvToArgb(h, sat, v))) }, valueRange = 0f..1f)
+                    Text("V", style = MaterialTheme.typography.labelMedium)
+                    Slider(value = v, onValueChange = { v = it; onAppearanceEvent(AppearanceEvent.SetAccent(hsvToArgb(h, sat, v))) }, valueRange = 0f..1f)
+                }
+            },
+            confirmButton = {
+                Button(onClick = { pickerOpen = false }) { Text("完成") }
+            },
+        )
+    }
 }
 
 @Composable
@@ -285,6 +321,6 @@ private fun SettingGroup(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun AppearanceScreenPreview() {
     LazyTheme(spec = AppearanceSpec()) {
-        AppearanceScreen(spec = AppearanceSpec(), onAppearanceEvent = {}, onBack = {}, onOpenPaletteDialog = {})
+        AppearanceScreen(spec = AppearanceSpec(), onAppearanceEvent = {}, onBack = {})
     }
 }

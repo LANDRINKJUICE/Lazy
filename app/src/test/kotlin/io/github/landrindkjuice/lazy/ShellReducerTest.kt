@@ -164,4 +164,16 @@ class ShellReducerTest {
         s = ShellReducer.reduce(s, ShellEvent.AddAttachment("   "))
         assertEquals(listOf("photo_a.jpg"), s.attachments)
     }
+
+    @Test
+    fun modelPanelOpenFlagIsIdempotentAndDoesNotChangeSection() {
+        var s = ShellReducer.initialState()
+        assertFalse(s.modelPanelOpen)
+        s = ShellReducer.reduce(s, ShellEvent.SetModelPanelOpen(true))
+        assertTrue(s.modelPanelOpen)
+        assertEquals(null, s.openSection)
+        s = ShellReducer.reduce(s, ShellEvent.SetModelPanelOpen(false))
+        s = ShellReducer.reduce(s, ShellEvent.SetModelPanelOpen(false))
+        assertFalse(s.modelPanelOpen)
+    }
 }

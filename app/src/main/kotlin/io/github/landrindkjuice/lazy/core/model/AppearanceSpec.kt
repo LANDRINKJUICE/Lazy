@@ -18,7 +18,7 @@ data class AppearanceSpec(
     val monetEnabled: Boolean = false,
     val uiScale: Float = 1.0f,
     val cornerRadius: Float = 12f,
-    val progressiveBlurEnabled: Boolean = true,
+    val progressiveBlurEnabled: Boolean = false,
     val blurStrength: Float = 0.6f,
     val monoCommands: Boolean = true,
     val monoBody: Boolean = false,

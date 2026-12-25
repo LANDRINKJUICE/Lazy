@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -42,6 +43,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,12 +78,14 @@ fun ChatShellScreen(
     onEvent: (ShellEvent) -> Unit,
     onOpenDrawer: () -> Unit,
     onNavigate: (LazyRoute) -> Unit,
+    onPickImage: () -> Unit,
     modifier: Modifier = Modifier,
     hazeState: HazeState = rememberHazeState(),
 ) {
     val scheme = MaterialTheme.colorScheme
     val listState = rememberLazyListState()
     val inputFieldState = rememberTextFieldState()
+    var attachmentDialogOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.currentEntries.size, state.currentSession) {
         if (state.currentEntries.isNotEmpty()) {
@@ -98,53 +104,25 @@ fun ChatShellScreen(
     Scaffold(
         modifier = modifier.fillMaxSize().background(scheme.background),
         topBar = {
-            Box(modifier = Modifier.fillMaxWidth()) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .then(
-                            if (appearance.progressiveBlurEnabled) {
-                                Modifier.lazyBarBlur(
-                                    hazeState = hazeState,
-                                    enabled = true,
-                                    strength = appearance.blurStrength,
-                                    tintColor = scheme.background,
-                                    isTopBar = true,
-                                    tintAlpha = 0.96f,
-                                )
-                            } else {
-                                Modifier.background(scheme.background)
-                            },
-                        ),
-                )
-                CenterAlignedTopAppBar(
-                    title = {
-                        TextButton(onClick = { onNavigate(LazyRoute.ModelSheet) }) {
-                            Text(
-                                text = state.currentModelName,
-                                style = MaterialTheme.typography.titleMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
-                            Icon(painterResource(R.drawable.ic_lz_chevron_down), contentDescription = null)
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onOpenDrawer) {
-                            Icon(painterResource(R.drawable.ic_lz_menu), contentDescription = "会话菜单")
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = { onEvent(ShellEvent.NewSession) }) {
-                            Icon(painterResource(R.drawable.ic_lz_plus), contentDescription = "新会话")
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent,
-                    ),
-                )
+            val openModel: () -> Unit = { onEvent(ShellEvent.SetModelPanelOpen(true)) }
+            if (appearance.progressiveBlurEnabled) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .lazyBarBlur(
+                                hazeState = hazeState,
+                                enabled = true,
+                                strength = appearance.blurStrength,
+                                tintColor = scheme.background,
+                                isTopBar = true,
+                                tintAlpha = 0.96f,
+                            ),
+                    )
+                    ChatTopBar(state = state, containerColor = Color.Transparent, onOpenDrawer = onOpenDrawer, onOpenModel = openModel, onNewSession = { onEvent(ShellEvent.NewSession) })
+                }
+            } else {
+                ChatTopBar(state = state, containerColor = scheme.background, onOpenDrawer = onOpenDrawer, onOpenModel = openModel, onNewSession = { onEvent(ShellEvent.NewSession) })
             }
         },
         bottomBar = {
@@ -190,7 +168,7 @@ fun ChatShellScreen(
                         lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 4),
                         textStyle = MaterialTheme.typography.bodyLarge,
                         leadingIcon = {
-                            IconButton(onClick = { onNavigate(LazyRoute.AttachmentDialog) }) {
+                            IconButton(onClick = { attachmentDialogOpen = true }) {
                                 Icon(painterResource(R.drawable.ic_lz_plus), contentDescription = "添加附件")
                             }
                         },
@@ -231,6 +209,74 @@ fun ChatShellScreen(
             }
         }
     }
+    if (attachmentDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { attachmentDialogOpen = false },
+            text = {
+                Column {
+                    ListItem(
+                        headlineContent = { Text("文件夹") },
+                        leadingContent = { Icon(painterResource(R.drawable.ic_lz_folder), contentDescription = null) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent, contentColor = scheme.onSurface),
+                        modifier = Modifier.clickable {
+                            attachmentDialogOpen = false
+                            onNavigate(LazyRoute.Files)
+                        },
+                    )
+                    ListItem(
+                        headlineContent = { Text("图片") },
+                        leadingContent = { Icon(painterResource(R.drawable.ic_lz_image), contentDescription = null) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent, contentColor = scheme.onSurface),
+                        modifier = Modifier.clickable {
+                            attachmentDialogOpen = false
+                            onPickImage()
+                        },
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { attachmentDialogOpen = false }) { Text("关闭") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ChatTopBar(
+    state: ShellUiState,
+    containerColor: Color,
+    onOpenDrawer: () -> Unit,
+    onOpenModel: () -> Unit,
+    onNewSession: () -> Unit,
+) {
+    CenterAlignedTopAppBar(
+        title = {
+            TextButton(onClick = onOpenModel) {
+                Text(
+                    text = state.currentModelName,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
+                Icon(painterResource(R.drawable.ic_lz_chevron_down), contentDescription = null)
+            }
+        },
+        navigationIcon = {
+            IconButton(onClick = onOpenDrawer) {
+                Icon(painterResource(R.drawable.ic_lz_menu), contentDescription = "会话菜单")
+            }
+        },
+        actions = {
+            IconButton(onClick = onNewSession) {
+                Icon(painterResource(R.drawable.ic_lz_plus), contentDescription = "新会话")
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = containerColor,
+            scrolledContainerColor = containerColor,
+        ),
+    )
 }
 
 @Composable
