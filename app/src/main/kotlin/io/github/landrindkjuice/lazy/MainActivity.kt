@@ -14,7 +14,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
@@ -30,8 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.IntOffset
 import dev.chrisbanes.haze.rememberHazeState
-import io.github.landrindkjuice.lazy.ui.components.lazyBarBlur
-import io.github.landrindkjuice.lazy.ui.design.LazyDim
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -150,33 +148,23 @@ private fun LazyShellScaffold(
         gesturesEnabled = drawerGestures,
         scrimColor = scheme.scrim.copy(alpha = 0.32f),
         drawerContent = {
-            ModalDrawerSheet(drawerContainerColor = Color.Transparent) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .then(if (!appearanceSpec.progressiveBlurEnabled) Modifier.background(scheme.surfaceContainerLow) else Modifier)
-                            .lazyBarBlur(
-                                hazeState = hazeState,
-                                enabled = appearanceSpec.progressiveBlurEnabled,
-                                strength = appearanceSpec.blurStrength,
-                                tintColor = scheme.surface,
-                                isTopBar = true,
-                                tintAlpha = LazyDim.drawerTintAlpha,
-                                uniform = true,
-                            ),
-                    )
-                    LazyDrawerContent(
-                        state = chatState,
-                        onEvent = onChatEvent,
-                        onNavigate = goTo,
-                        onOpenModelPanel = {
-                            goTo(LazyRoute.Chat)
-                            onChatEvent(ShellEvent.SetModelPanelOpen(true))
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
+            ModalDrawerSheet(
+                drawerContainerColor = if (appearanceSpec.progressiveBlurEnabled) {
+                    scheme.surfaceContainerLow.copy(alpha = 0.97f)
+                } else {
+                    scheme.surfaceContainerLow
+                },
+            ) {
+                LazyDrawerContent(
+                    state = chatState,
+                    onEvent = onChatEvent,
+                    onNavigate = goTo,
+                    onOpenModelPanel = {
+                        goTo(LazyRoute.Chat)
+                        onChatEvent(ShellEvent.SetModelPanelOpen(true))
+                    },
+                    modifier = Modifier.fillMaxHeight(),
+                )
             }
         },
         modifier = Modifier.fillMaxSize(),

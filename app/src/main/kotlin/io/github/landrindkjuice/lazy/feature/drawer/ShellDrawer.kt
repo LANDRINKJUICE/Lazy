@@ -10,13 +10,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,7 +61,7 @@ fun LazyDrawerContent(
     val scheme = MaterialTheme.colorScheme
     var searchOpen by remember { mutableStateOf(false) }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxWidth().fillMaxHeight()) {
         // 1. 品牌区（太极图 + Lazy）
         ListItem(
             headlineContent = { Text("Lazy", style = MaterialTheme.typography.titleLarge) },
@@ -75,36 +76,33 @@ fun LazyDrawerContent(
             colors = ListItemDefaults.colors(containerColor = Color.Transparent, contentColor = scheme.onSurface),
         )
 
-        // 2. 品牌下方的快捷入口（文件就叫「文件」）
-        Row(
+        // 2. 品牌下方的快捷入口（紧凑 AssistChip 横排，绝不竖排换行或撑破抽屉宽度）
+        LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = LazyDim.screenPadding),
             horizontalArrangement = Arrangement.spacedBy(LazyDim.itemSpacing),
         ) {
-            OutlinedButton(
-                onClick = { onNavigate(LazyRoute.Files) },
-                modifier = Modifier.weight(1f),
-            ) {
-                Icon(painterResource(R.drawable.ic_lz_folder), contentDescription = null)
-                Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
-                Text("文件")
+            item {
+                AssistChip(
+                    onClick = { onNavigate(LazyRoute.Files) },
+                    label = { Text("文件") },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_lz_folder), contentDescription = null) },
+                )
             }
-            OutlinedButton(
-                onClick = onOpenModelPanel,
-                modifier = Modifier.weight(1f),
-            ) {
-                Icon(painterResource(R.drawable.ic_lz_cpu), contentDescription = null)
-                Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
-                Text("模型")
+            item {
+                AssistChip(
+                    onClick = onOpenModelPanel,
+                    label = { Text("模型") },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_lz_cpu), contentDescription = null) },
+                )
             }
-            OutlinedButton(
-                onClick = { onNavigate(LazyRoute.Appearance) },
-                modifier = Modifier.weight(1f),
-            ) {
-                Icon(painterResource(R.drawable.ic_lz_palette), contentDescription = null)
-                Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
-                Text("外观")
+            item {
+                AssistChip(
+                    onClick = { onNavigate(LazyRoute.Appearance) },
+                    label = { Text("外观") },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_lz_palette), contentDescription = null) },
+                )
             }
         }
 
@@ -142,7 +140,7 @@ fun LazyDrawerContent(
                 modifier = Modifier.weight(1f),
             ) {
                 Icon(painterResource(R.drawable.ic_lz_search), contentDescription = null)
-                Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
+                Spacer(modifier = Modifier.size(LazyDim.itemSpacing))
                 Text("搜索对话")
             }
             IconButton(onClick = { onNavigate(LazyRoute.Appearance) }) {
