@@ -57,8 +57,8 @@ class AppearanceSpecTest {
         var s = AppearanceSpec(swipeBackEnabled = true, predictiveBackEnabled = true)
         assertTrue(s.isPredictiveBackEffective)
         s = AppearanceReducer.reduce(s, AppearanceEvent.SetSwipeBackEnabled(false))
-        assertFalse(s.isPredictiveBackEffective, "关闭全局侧滑返回后预测性返回不得生效")
-        assertTrue(s.predictiveBackEnabled, "只关总开关不篡改子项偏好值")
+        assertFalse("关闭全局侧滑返回后预测性返回不得生效", s.isPredictiveBackEffective)
+        assertTrue("只关总开关不篡改子项偏好值", s.predictiveBackEnabled)
         s = AppearanceReducer.reduce(s, AppearanceEvent.SetSwipeBackEnabled(true))
         assertTrue(s.isPredictiveBackEffective)
         s = AppearanceReducer.reduce(s, AppearanceEvent.SetPredictiveBackEnabled(false))
@@ -74,10 +74,10 @@ class AppearanceSpecTest {
         assertEquals(0xFF112233L, s.accentArgb)
 
         s = AppearanceReducer.reduce(s, AppearanceEvent.SetAccent(0xFF6D28D9L))
-        assertFalse(s.monetEnabled, "手选色卡后关闭 Monet")
+        assertFalse("手选色卡后关闭 Monet", s.monetEnabled)
         val before = s.accentArgb
         s = AppearanceReducer.reduce(s, AppearanceEvent.MonetColorResolved(0xFF445566L))
-        assertEquals(before, s.accentArgb, "Monet 关闭后收到的壁纸色不覆盖手选色卡")
+        assertEquals("Monet 关闭后收到的壁纸色不覆盖手选色卡", before, s.accentArgb)
     }
 
     @Test

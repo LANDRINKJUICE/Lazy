@@ -16,10 +16,7 @@ class ShellReducerTest {
 
     @Test
     fun effortWireValuesMatchFullNativeSet() {
-        assertEquals(
-            listOf("off", "default", "minimal", "low", "medium", "high", "xhigh", "max"),
-            ShellUiState.EFFORT_WIRE_VALUES,
-        )
+        assertEquals(listOf("off", "default", "minimal", "low", "medium", "high", "xhigh", "max"), ShellUiState.EFFORT_WIRE_VALUES)
         assertEquals("high", ShellReducer.initialState().selectedEffort)
     }
 
@@ -208,7 +205,7 @@ class ShellReducerTest {
         var s = ShellReducer.initialState()
         s = ShellReducer.reduce(s, ShellEvent.SetSectionExpanded(SECTION_MODEL, true))
         s = ShellReducer.reduce(s, ShellEvent.SetSectionExpanded(SECTION_MODEL, true))
-        assertEquals(SECTION_MODEL, s.openSection, "上游 Disclosure 重复发同一目标 true 时不得二次翻转关掉")
+        assertEquals("上游 Disclosure 重复发同一目标 true 时不得二次翻转关掉", SECTION_MODEL, s.openSection)
         s = ShellReducer.reduce(s, ShellEvent.SetSectionExpanded(SECTION_MODEL, false))
         assertEquals(null, s.openSection)
         assertTrue(s.modelPanelOpen)
@@ -242,7 +239,7 @@ class ShellReducerTest {
         assertEquals(1, s.overlayCount)
         s = ShellReducer.reduce(s, ShellEvent.Back)
         assertFalse(s.colorPickerOpen)
-        assertEquals(LazyRoute.Appearance, s.route, "第一次返回只关调色盘弹窗，不离开外观页")
+        assertEquals("第一次返回只关调色盘弹窗，不离开外观页", LazyRoute.Appearance, s.route)
         s = ShellReducer.reduce(s, ShellEvent.Back)
         assertEquals(LazyRoute.Chat, s.route)
     }
