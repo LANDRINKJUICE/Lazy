@@ -112,7 +112,8 @@ fun LazyDrawerContent(
         LazyColumn(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .padding(horizontal = LazyDim.itemSpacing),
         ) {
             items(items = state.sessions, key = { it }) { title ->
                 NavigationDrawerItem(

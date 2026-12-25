@@ -147,13 +147,7 @@ private fun LazyShellScaffold(
         gesturesEnabled = drawerGestures,
         scrimColor = scheme.scrim.copy(alpha = 0.32f),
         drawerContent = {
-            ModalDrawerSheet(
-                drawerContainerColor = if (appearanceSpec.progressiveBlurEnabled) {
-                    scheme.surfaceContainerLow.copy(alpha = 0.97f)
-                } else {
-                    scheme.surfaceContainerLow
-                },
-            ) {
+            ModalDrawerSheet(drawerContainerColor = scheme.surfaceContainerLow) {
                 LazyDrawerContent(
                     state = chatState,
                     onEvent = onChatEvent,
