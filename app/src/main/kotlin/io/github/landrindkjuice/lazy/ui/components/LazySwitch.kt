@@ -71,7 +71,7 @@ fun LazySwitch(
                         when {
                             !enabled -> colors.muted
                             checked -> colors.accent
-                            else -> colors.muted
+                            else -> colors.switchTrackOff
                         },
                     ),
                 contentAlignment = Alignment.Center,
