@@ -1,0 +1,18 @@
+# Build & Gradle
+.gradle/
+build/
+*/build/
+local.properties
+*.iml
+.idea/
+.kotlin/
+captures/
+.DS_Store
+
+# Local read-only reference repos (never commit to public repo)
+reference/
+
+# Local discussion notes and machine-local scripts (kept local for now)
+/AGENTS.md
+/docs/
+/tools/
