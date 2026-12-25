@@ -1,7 +1,6 @@
 package io.github.landrindkjuice.lazy
 
 import io.github.landrindkjuice.lazy.core.model.ChatEntry
-import io.github.landrindkjuice.lazy.core.model.snapSliderIndex
 import io.github.landrindkjuice.lazy.feature.chat.SECTION_EFFORT
 import io.github.landrindkjuice.lazy.feature.chat.SECTION_MODEL
 import io.github.landrindkjuice.lazy.feature.chat.ShellEvent
@@ -160,24 +159,6 @@ class ShellReducerTest {
     }
 
     @Test
-    fun sliderSnapIndexUsesUniformGridAlignedWithStepCenters() {
-        assertEquals(0, snapSliderIndex(-50f, 240f, 8))
-        assertEquals(7, snapSliderIndex(500f, 240f, 8))
-        assertEquals(0, snapSliderIndex(0f, 240f, 8))
-        assertEquals(3, snapSliderIndex(119f, 240f, 8))
-        assertEquals(4, snapSliderIndex(120f, 240f, 8))
-        assertEquals(7, snapSliderIndex(240f, 240f, 8))
-        assertEquals(0, snapSliderIndex(10f, 0f, 8))
-        assertEquals(0, snapSliderIndex(10f, 100f, 1))
-
-        // 每个档位中心吸附回自身，保证滑块与下方等分刻度格中心对齐
-        for (k in 0 until 8) {
-            val x = io.github.landrindkjuice.lazy.core.model.stepCenterFraction(k, 8) * 240f
-            assertEquals(k, snapSliderIndex(x, 240f, 8))
-        }
-    }
-
-    @Test
     fun addAttachmentDeduplicatesAndCloseTransientClearsOverlays() {
         var s = ShellReducer.initialState()
         s = ShellReducer.reduce(s, ShellEvent.AddAttachment("photo.png"))
@@ -220,5 +201,49 @@ class ShellReducerTest {
         s = ShellReducer.reduce(s, ShellEvent.CopySelectedToOtherSide)
         assertEquals(before + 1, s.rightFiles.count { it.name == "report.csv" })
         assertTrue(s.selectedFileKeys.isEmpty())
+    }
+
+    @Test
+    fun explicitTargetExpandedEventsAreIdempotentAndDoNotDoubleFlip() {
+        var s = ShellReducer.initialState()
+        s = ShellReducer.reduce(s, ShellEvent.SetSectionExpanded(SECTION_MODEL, true))
+        s = ShellReducer.reduce(s, ShellEvent.SetSectionExpanded(SECTION_MODEL, true))
+        assertEquals(SECTION_MODEL, s.openSection, "上游 Disclosure 重复发同一目标 true 时不得二次翻转关掉")
+        s = ShellReducer.reduce(s, ShellEvent.SetSectionExpanded(SECTION_MODEL, false))
+        assertEquals(null, s.openSection)
+        assertTrue(s.modelPanelOpen)
+
+        s = ShellReducer.reduce(s, ShellEvent.SetToolExpanded(9101L, true))
+        s = ShellReducer.reduce(s, ShellEvent.SetToolExpanded(9101L, true))
+        assertTrue(9101L in s.expandedTools)
+        s = ShellReducer.reduce(s, ShellEvent.SetToolExpanded(9101L, false))
+        assertFalse(9101L in s.expandedTools)
+
+        s = ShellReducer.reduce(s, ShellEvent.SetThinkingExpanded(9020L, true))
+        assertTrue(9020L in s.expandedThinking)
+        s = ShellReducer.reduce(s, ShellEvent.SetThinkingExpanded(9020L, false))
+        assertFalse(9020L in s.expandedThinking)
+    }
+
+    @Test
+    fun openAppearanceNavigatesAndBackReturnsToChat() {
+        var s = ShellReducer.initialState()
+        s = ShellReducer.reduce(s, ShellEvent.OpenAppearance)
+        assertEquals(LazyRoute.Appearance, s.route)
+        s = ShellReducer.reduce(s, ShellEvent.Back)
+        assertEquals(LazyRoute.Chat, s.route)
+    }
+
+    @Test
+    fun colorPickerOverlayIsCountedAndDismissedBeforeLeavingPage() {
+        var s = ShellReducer.initialState()
+        s = ShellReducer.reduce(s, ShellEvent.OpenAppearance)
+        s = ShellReducer.reduce(s, ShellEvent.SetColorPickerOpen(true))
+        assertEquals(1, s.overlayCount)
+        s = ShellReducer.reduce(s, ShellEvent.Back)
+        assertFalse(s.colorPickerOpen)
+        assertEquals(LazyRoute.Appearance, s.route, "第一次返回只关调色盘弹窗，不离开外观页")
+        s = ShellReducer.reduce(s, ShellEvent.Back)
+        assertEquals(LazyRoute.Chat, s.route)
     }
 }

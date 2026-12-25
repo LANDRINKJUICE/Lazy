@@ -110,5 +110,12 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)
 
+    implementation(libs.composeunstyled.slider)
+    implementation(libs.composeunstyled.toggle.switch)
+    implementation(libs.composeunstyled.disclosure)
+    implementation(libs.composeunstyled.tab.group)
+    implementation(libs.haze)
+    implementation(libs.haze.blur)
+
     testImplementation(libs.junit)
 }

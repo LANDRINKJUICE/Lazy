@@ -2,6 +2,7 @@ package io.github.landrindkjuice.lazy.feature.drawer
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -17,116 +18,124 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import io.github.landrindkjuice.lazy.R
 import io.github.landrindkjuice.lazy.feature.chat.ShellEvent
 import io.github.landrindkjuice.lazy.feature.chat.ShellUiState
-import io.github.landrindkjuice.lazy.ui.components.PixelIcon
-import io.github.landrindkjuice.lazy.ui.components.PixelText
-import io.github.landrindkjuice.lazy.ui.design.LazyColors
+import io.github.landrindkjuice.lazy.ui.components.LazyButton
+import io.github.landrindkjuice.lazy.ui.components.LazyIcon
+import io.github.landrindkjuice.lazy.ui.components.LazyText
+import io.github.landrindkjuice.lazy.ui.components.LazyTextRole
 import io.github.landrindkjuice.lazy.ui.design.LazyDim
-import io.github.landrindkjuice.lazy.ui.pixel.pixelBox
+import io.github.landrindkjuice.lazy.ui.design.LocalLazyColors
+import io.github.landrindkjuice.lazy.ui.design.LocalLazyShapes
 
 /**
- * 侧边抽屉（左侧会话列表 + 新会话 + 底部功能入口）。
- * 参考: neobrutalism-components `sheet.tsx` side="left"（2px 右边框、纯背景面板）与 Shadcn Sidebar 菜单项。
+ * Lazy 侧边抽屉（仅保留真实可到达的导航入口：新会话、会话列表、双栏文件、外观主题；零假占位）。
  */
 @Composable
 fun ShellDrawerOverlay(
     state: ShellUiState,
     onEvent: (ShellEvent) -> Unit,
 ) {
+    val colors = LocalLazyColors.current
+    val shapes = LocalLazyShapes.current
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val drawerW = minOf(maxWidth * 0.8f, LazyDim.px(840))
+        val drawerW = minOf(maxWidth * 0.8f, LazyDim.drawerMaxWidth)
         Row(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .width(drawerW)
-                .fillMaxHeight()
-                .background(LazyColors.Surface)
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(top = LazyDim.s2),
-        ) {
-            // 新会话主按钮（纯图标+短词，无解释）
-            Row(
+            Column(
                 modifier = Modifier
-                    .padding(horizontal = LazyDim.s4)
-                    .fillMaxWidth()
-                    .height(LazyDim.h40)
-                    .pixelBox(background = LazyColors.Main, borderWidth = LazyDim.border, shadowOffset = LazyDim.shadow)
-                    .clickable { onEvent(ShellEvent.NewSession) },
-                verticalAlignment = Alignment.CenterVertically,
+                    .width(drawerW)
+                    .fillMaxHeight()
+                    .background(colors.surface)
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
             ) {
-                Box(modifier = Modifier.size(LazyDim.h32), contentAlignment = Alignment.Center) {
-                    PixelIcon(R.drawable.ic_px_plus, contentDescription = null, modifier = Modifier.size(LazyDim.iconSm))
-                }
-                PixelText(text = "新会话", modifier = Modifier.padding(start = LazyDim.s2))
-            }
-
-            Box(modifier = Modifier.height(LazyDim.s3))
-
-            // 会话标题纯文字列表（无图标、无摘要）
-            LazyColumn(modifier = Modifier.weight(1f)) {
-                items(items = state.sessions, key = { it }) { title ->
-                    val active = title == state.currentSession
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(LazyDim.h40)
-                            .background(if (active) LazyColors.Main else LazyColors.Surface)
-                            .clickable { onEvent(ShellEvent.SelectSession(title)) }
-                            .padding(horizontal = LazyDim.s4),
-                        verticalAlignment = Alignment.CenterVertically,
+                Box(modifier = Modifier.padding(horizontal = LazyDim.s4).padding(top = LazyDim.s4)) {
+                    LazyButton(
+                        onClick = { onEvent(ShellEvent.NewSession) },
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        PixelText(text = title, maxLines = 1)
+                        LazyIcon(R.drawable.ic_lz_plus, contentDescription = null, size = LazyDim.iconSm, tint = colors.onAccent)
+                        LazyText(text = "新会话", color = colors.onAccent, medium = true)
+                    }
+                }
+
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = LazyDim.s3)
+                        .padding(top = LazyDim.s4),
+                    verticalArrangement = Arrangement.spacedBy(LazyDim.s1),
+                ) {
+                    items(items = state.sessions, key = { it }) { title ->
+                        val active = title == state.currentSession
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(LazyDim.rowH)
+                                .clip(shapes.md)
+                                .background(if (active) colors.accentSoft else Color.Transparent)
+                                .clickable { onEvent(ShellEvent.SelectSession(title)) }
+                                .padding(horizontal = LazyDim.s3),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            LazyText(
+                                text = title,
+                                role = LazyTextRole.SM,
+                                medium = active,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (active) {
+                                Box(modifier = Modifier.size(LazyDim.s1_5).clip(CircleShape).background(colors.accent))
+                            }
+                        }
+                    }
+                }
+
+                Box(modifier = Modifier.fillMaxWidth().height(LazyDim.hairline).background(colors.border))
+                Column(modifier = Modifier.padding(vertical = LazyDim.s2, horizontal = LazyDim.s2)) {
+                    DrawerNavItem(iconRes = R.drawable.ic_lz_folder, label = "双栏文件") {
+                        onEvent(ShellEvent.OpenFiles)
+                    }
+                    DrawerNavItem(iconRes = R.drawable.ic_lz_palette, label = "外观主题") {
+                        onEvent(ShellEvent.OpenAppearance)
                     }
                 }
             }
 
-            PixelRule()
-            Column(modifier = Modifier.padding(vertical = LazyDim.s2)) {
-                DrawerEntry(iconRes = R.drawable.ic_px_folder, label = "双栏文件") {
-                    onEvent(ShellEvent.OpenFiles)
-                }
-                DrawerEntry(iconRes = R.drawable.ic_px_terminal, label = "终端") {
-                    onEvent(ShellEvent.ToggleDrawer)
-                }
-                DrawerEntry(iconRes = R.drawable.ic_px_settings_2, label = "设置") {
-                    onEvent(ShellEvent.ToggleDrawer)
-                }
-            }
+            // 右侧半透明遮罩，点击关闭抽屉
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .background(colors.scrim)
+                    .clickable { onEvent(ShellEvent.ToggleDrawer) },
+            )
         }
-        // 右半部墨黑半透明遮罩：点击关闭抽屉（不发明拖拽手势）
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .background(LazyColors.Scrim)
-                .clickable { onEvent(ShellEvent.ToggleDrawer) },
-        )
-      }
     }
 }
 
 @Composable
-private fun DrawerEntry(iconRes: Int, label: String, onClick: () -> Unit) {
+private fun DrawerNavItem(iconRes: Int, label: String, onClick: () -> Unit) {
+    val colors = LocalLazyColors.current
+    val shapes = LocalLazyShapes.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(LazyDim.h40)
+            .height(LazyDim.rowH)
+            .clip(shapes.md)
             .clickable(onClick = onClick)
-            .padding(horizontal = LazyDim.s4),
+            .padding(horizontal = LazyDim.s3),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PixelIcon(iconRes, contentDescription = null, modifier = Modifier.size(LazyDim.iconSm))
-        PixelText(text = label, modifier = Modifier.padding(start = LazyDim.s2))
+        LazyIcon(iconRes, contentDescription = null, size = LazyDim.iconMd, tint = colors.textSecondary)
+        LazyText(text = label, role = LazyTextRole.SM, modifier = Modifier.padding(start = LazyDim.s3))
     }
-}
-
-@Composable
-private fun PixelRule() {
-    Box(modifier = Modifier.fillMaxWidth().height(LazyDim.border).background(LazyColors.Ink))
 }

@@ -1,18 +1,18 @@
 package io.github.landrindkjuice.lazy.feature.chat
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -26,37 +26,41 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.landrindkjuice.lazy.R
-import io.github.landrindkjuice.lazy.core.model.snapSliderIndex
-import io.github.landrindkjuice.lazy.core.model.stepCenterFraction
+import io.github.landrindkjuice.lazy.ui.components.LazyDisclosure
+import io.github.landrindkjuice.lazy.ui.components.LazyIcon
 import io.github.landrindkjuice.lazy.ui.components.LazySwitch
-import io.github.landrindkjuice.lazy.ui.components.PixelIcon
-import io.github.landrindkjuice.lazy.ui.components.PixelText
-import io.github.landrindkjuice.lazy.ui.design.LazyColors
+import io.github.landrindkjuice.lazy.ui.components.LazyText
+import io.github.landrindkjuice.lazy.ui.components.LazyTextRole
+import io.github.landrindkjuice.lazy.core.model.AppearanceSpec
 import io.github.landrindkjuice.lazy.ui.design.LazyDim
 import io.github.landrindkjuice.lazy.ui.design.LazyType
-import io.github.landrindkjuice.lazy.ui.pixel.pixelBox
+import io.github.landrindkjuice.lazy.ui.design.LocalLazyColors
+import io.github.landrindkjuice.lazy.ui.design.LocalLazyShapes
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlin.math.roundToInt
 
 /**
- * 一级生成设置面板（从输入框芯片图标点开）：
- * 行1 模型（展开模型选择卡：已接入提供商筛选 + 搜索 + 单列模型列表）；
- * 行2 思考强度（展开多档英文 wire 滑块）；行3 子代理协作（独立 Switch）。
- * 参考: neobrutalism-components `slider.tsx`、`switch.tsx`、`tabs.tsx`；Eta `Reasoning.kt` wire 值。
+ * 一级生成设置面板（从输入框 cpu 图标打开）：
+ * 行1 模型（上游 Disclosure 展开：已接入提供商筛选 + 搜索 + 单列模型卡）；
+ * 行2 思考强度（上游 Slider 拖动英文 wire 档位 + 下方刻度圆点）；
+ * 行3 子代理协作（上游 Switch 行内独立开关）。
  */
 @Composable
 fun ModelPanel(
     state: ShellUiState,
+    appearance: AppearanceSpec,
     onEvent: (ShellEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = LocalLazyColors.current
+    val shapes = LocalLazyShapes.current
+
     val searchState = rememberTextFieldState(initialText = state.modelQuery)
     LaunchedEffect(searchState) {
         snapshotFlow { searchState.text.toString() }.distinctUntilChanged().collect { text ->
@@ -67,294 +71,239 @@ fun ModelPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .pixelBox(background = LazyColors.Surface, borderWidth = LazyDim.border, shadowOffset = LazyDim.shadow)
-            .padding(LazyDim.s2),
-        verticalArrangement = Arrangement.spacedBy(LazyDim.s1),
+            .clip(shapes.lg)
+            .background(colors.surface)
+            .border(LazyDim.hairline, colors.border, shapes.lg)
+            .padding(horizontal = LazyDim.s3, vertical = LazyDim.s1),
     ) {
         // 行 1：模型
-        PanelRow(
-            iconRes = R.drawable.ic_px_cpu,
-            label = "模型",
-            value = state.currentModelName,
+        LazyDisclosure(
             expanded = state.openSection == SECTION_MODEL,
-            onClick = { onEvent(ShellEvent.ToggleSection(SECTION_MODEL)) },
-        )
-        if (state.openSection == SECTION_MODEL) {
-            ModelSelectCard(
-                state = state,
-                searchContent = { modifierInner ->
-                    BasicTextField(
-                        state = searchState,
-                        modifier = modifierInner,
-                        textStyle = LazyType.body(),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        lineLimits = TextFieldLineLimits.SingleLine,
-                        cursorBrush = SolidColor(LazyColors.Ink),
-                        decorator = TextFieldDecorator { innerTextField ->
-                            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                                if (searchState.text.isEmpty()) {
-                                    PixelText(text = "搜索模型", muted = true, fill = false)
+            onExpandedChange = { target -> onEvent(ShellEvent.SetSectionExpanded(SECTION_MODEL, target)) },
+            header = { expanded ->
+                PanelHeader(
+                    iconRes = R.drawable.ic_lz_cpu,
+                    label = "模型",
+                    value = state.currentModelName,
+                    expanded = expanded,
+                    monoValue = appearance.monoCommands,
+                )
+            },
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = LazyDim.s1, bottom = LazyDim.s2),
+                verticalArrangement = Arrangement.spacedBy(LazyDim.s2),
+            ) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(LazyDim.s2)) {
+                    items(items = state.providers, key = { it.id }) { provider ->
+                        val active = provider.id == state.selectedProviderId
+                        Box(
+                            modifier = Modifier
+                                .height(LazyDim.h8)
+                                .clip(shapes.pill)
+                                .background(if (active) colors.accentSoft else colors.surface)
+                                .border(LazyDim.hairline, if (active) colors.accent else colors.border, shapes.pill)
+                                .clickable { onEvent(ShellEvent.SelectProvider(provider.id)) }
+                                .padding(horizontal = LazyDim.s3),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            LazyText(text = provider.label, role = LazyTextRole.XS, medium = active)
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(LazyDim.h9)
+                        .clip(shapes.md)
+                        .background(colors.muted)
+                        .padding(horizontal = LazyDim.s3),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LazyIcon(R.drawable.ic_lz_search, contentDescription = null, size = LazyDim.iconSm, tint = colors.textSecondary)
+                    Box(modifier = Modifier.weight(1f).padding(start = LazyDim.s2)) {
+                        BasicTextField(
+                            state = searchState,
+                            modifier = Modifier.fillMaxWidth(),
+                            textStyle = LazyType.sm(colors.text),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            cursorBrush = SolidColor(colors.accent),
+                            decorator = TextFieldDecorator { innerTextField ->
+                                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                                    if (searchState.text.isEmpty()) {
+                                        LazyText(text = "搜索模型", role = LazyTextRole.SM, color = colors.textSecondary)
+                                    }
+                                    innerTextField()
                                 }
-                                innerTextField()
+                            },
+                        )
+                    }
+                }
+
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = LazyDim.modelListMaxHeight),
+                    verticalArrangement = Arrangement.spacedBy(LazyDim.s1),
+                ) {
+                    items(items = state.visibleModels, key = { it.id }) { model ->
+                        val selected = model.id == state.selectedModelId
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(LazyDim.h10)
+                                .clip(shapes.md)
+                                .background(if (selected) colors.accentSoft else colors.surface)
+                                .clickable { onEvent(ShellEvent.SelectModel(model.id)) }
+                                .padding(horizontal = LazyDim.s3),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            LazyText(
+                                text = model.displayName,
+                                role = LazyTextRole.SM,
+                                mono = appearance.monoCommands,
+                                medium = selected,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (selected) {
+                                LazyIcon(R.drawable.ic_lz_check, contentDescription = null, size = LazyDim.iconSm)
                             }
-                        },
-                    )
-                },
-                onEvent = onEvent,
-            )
+                        }
+                    }
+                }
+            }
         }
 
-        // 行 2：思考强度
-        PanelRow(
-            iconRes = R.drawable.ic_px_zap,
-            label = "思考强度",
-            value = state.selectedEffort,
+        // 行 2：思考强度（英文 wire 全档位滑块）
+        LazyDisclosure(
             expanded = state.openSection == SECTION_EFFORT,
-            onClick = { onEvent(ShellEvent.ToggleSection(SECTION_EFFORT)) },
-        )
-        if (state.openSection == SECTION_EFFORT) {
-            EffortSlider(
-                levels = state.effortLevels,
-                selectedIndex = state.effortLevels.indexOf(state.selectedEffort).coerceAtLeast(0),
-                onSelect = { index -> onEvent(ShellEvent.SelectEffortIndex(index)) },
-            )
+            onExpandedChange = { target -> onEvent(ShellEvent.SetSectionExpanded(SECTION_EFFORT, target)) },
+            header = { expanded ->
+                PanelHeader(
+                    iconRes = R.drawable.ic_lz_zap,
+                    label = "思考强度",
+                    value = state.selectedEffort,
+                    expanded = expanded,
+                    monoValue = true,
+                )
+            },
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = LazyDim.s1, bottom = LazyDim.s3),
+                verticalArrangement = Arrangement.spacedBy(LazyDim.s2),
+            ) {
+                val count = state.effortLevels.size
+                val selectedIdx = state.effortLevels.indexOf(state.selectedEffort).coerceAtLeast(0)
+                LazyText(
+                    text = state.selectedEffort,
+                    role = LazyTextRole.SM,
+                    mono = true,
+                    medium = true,
+                    color = colors.accent,
+                )
+                io.github.landrindkjuice.lazy.ui.components.LazySlider(
+                    value = selectedIdx.toFloat(),
+                    onValueChange = { v -> onEvent(ShellEvent.SelectEffortIndex(v.roundToInt())) },
+                    valueRange = 0f..(count - 1).coerceAtLeast(1).toFloat(),
+                    steps = (count - 2).coerceAtLeast(0),
+                )
+                // 下方等分刻度圆点（不摆长英文避免溢出重叠，点选直达档位）
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LazyDim.s1)) {
+                    state.effortLevels.forEachIndexed { index, _ ->
+                        val active = index == selectedIdx
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(LazyDim.h7)
+                                .clickable { onEvent(ShellEvent.SelectEffortIndex(index)) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(if (active) LazyDim.s2 else LazyDim.s1_5)
+                                    .clip(shapes.pill)
+                                    .background(if (active) colors.accent else colors.border),
+                            )
+                        }
+                    }
+                }
+            }
         }
 
-        // 行 3：子代理协作（行内独立开关，无解释文字）
+        // 行 3：子代理协作
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(LazyDim.h48)
-                .padding(horizontal = LazyDim.s2),
+                .height(LazyDim.rowH),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PixelIcon(R.drawable.ic_px_git_branch, contentDescription = null, modifier = Modifier.size(LazyDim.iconSm))
-            PixelText(
+            LazyIcon(R.drawable.ic_lz_git_branch, contentDescription = null, size = LazyDim.iconSm, tint = colors.textSecondary)
+            LazyText(
                 text = "子代理协作",
+                role = LazyTextRole.SM,
+                medium = true,
                 modifier = Modifier.weight(1f).padding(start = LazyDim.s2),
             )
             LazySwitch(
                 checked = state.subAgentEnabled,
                 onCheckedChange = { onEvent(ShellEvent.ToggleSubAgent) },
+                label = "子代理协作",
             )
         }
     }
 }
 
 @Composable
-private fun PanelRow(
+private fun PanelHeader(
     iconRes: Int,
     label: String,
     value: String,
     expanded: Boolean,
-    onClick: () -> Unit,
+    monoValue: Boolean,
 ) {
+    val colors = LocalLazyColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(LazyDim.h48)
-            .background(if (expanded) LazyColors.SurfaceAlt else LazyColors.Surface)
-            .clickable(onClick = onClick)
-            .padding(horizontal = LazyDim.s2),
+            .height(LazyDim.rowH),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PixelIcon(iconRes, contentDescription = null, modifier = Modifier.size(LazyDim.iconSm))
-        PixelText(
+        LazyIcon(iconRes, contentDescription = null, size = LazyDim.iconSm, tint = colors.textSecondary)
+        LazyText(
             text = label,
+            role = LazyTextRole.SM,
+            medium = true,
             modifier = Modifier.weight(1f).padding(start = LazyDim.s2),
-            maxLines = 1,
         )
-        PixelText(text = value, muted = true, maxLines = 1, fill = false)
-        PixelIcon(
-            resId = if (expanded) R.drawable.ic_px_chevron_down else R.drawable.ic_px_chevron_right,
+        LazyText(
+            text = value,
+            role = LazyTextRole.XS,
+            mono = monoValue,
+            color = colors.textSecondary,
+            modifier = Modifier.widthIn(max = LazyDim.pageMaxWidth * 0.38f),
+        )
+        LazyIcon(
+            resId = if (expanded) R.drawable.ic_lz_chevron_down else R.drawable.ic_lz_chevron_right,
             contentDescription = null,
-            modifier = Modifier.size(LazyDim.iconSm).padding(start = LazyDim.s1),
-            tint = LazyColors.Muted,
+            size = LazyDim.iconSm,
+            tint = colors.textSecondary,
+            modifier = Modifier.padding(start = LazyDim.s1),
         )
     }
 }
 
-@Composable
-private fun ModelSelectCard(
-    state: ShellUiState,
-    searchContent: @Composable (Modifier) -> Unit,
-    onEvent: (ShellEvent) -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .pixelBox(background = LazyColors.Surface, borderWidth = LazyDim.border)
-            .padding(LazyDim.s2),
-        verticalArrangement = Arrangement.spacedBy(LazyDim.s2),
-    ) {
-        // 已添加提供商横滑筛选条
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(LazyDim.s1)) {
-            items(items = state.providers, key = { it.id }) { provider ->
-                val active = provider.id == state.selectedProviderId
-                Box(
-                    modifier = Modifier
-                        .height(LazyDim.h32)
-                        .pixelBox(
-                            background = if (active) LazyColors.Main else LazyColors.Surface,
-                            borderWidth = LazyDim.border,
-                        )
-                        .clickable { onEvent(ShellEvent.SelectProvider(provider.id)) }
-                        .padding(horizontal = LazyDim.s2),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    PixelText(text = provider.label, maxLines = 1, fill = false)
-                }
-            }
-        }
-
-        // 搜索行
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(LazyDim.h32)
-                .pixelBox(background = LazyColors.Surface, borderWidth = LazyDim.border)
-                .padding(horizontal = LazyDim.s2),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PixelIcon(R.drawable.ic_px_search, contentDescription = null, modifier = Modifier.size(LazyDim.iconSm), tint = LazyColors.Muted)
-            searchContent(Modifier.weight(1f).padding(start = LazyDim.s2))
-        }
-
-        // 单列模型列表（4 行可视，内部滚动）
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(LazyDim.px(420)),
-            verticalArrangement = Arrangement.spacedBy(LazyDim.s1),
-        ) {
-            items(items = state.visibleModels, key = { it.id }) { model ->
-                val selected = model.id == state.selectedModelId
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(LazyDim.h32)
-                        .pixelBox(
-                            background = if (selected) LazyColors.Main else LazyColors.Surface,
-                            borderWidth = LazyDim.border,
-                        )
-                        .clickable { onEvent(ShellEvent.SelectModel(model.id)) }
-                        .padding(horizontal = LazyDim.s2),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PixelText(text = model.displayName, modifier = Modifier.weight(1f), maxLines = 1)
-                    if (selected) {
-                        PixelIcon(R.drawable.ic_px_check, contentDescription = null, modifier = Modifier.size(LazyDim.iconSm))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun EffortSlider(
-    levels: List<String>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-) {
-    val safeCount = levels.size.coerceAtLeast(1)
-    val safeIndex = selectedIndex.coerceIn(0, safeCount - 1)
-    val label = levels.getOrElse(safeIndex) { levels.firstOrNull().orEmpty() }
-
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(top = LazyDim.s1),
-        verticalArrangement = Arrangement.spacedBy(LazyDim.s2),
-    ) {
-        // 当前英文 wire 档位小方牌
-        Box(
-            modifier = Modifier
-                .height(LazyDim.h32)
-                .pixelBox(background = LazyColors.Main, borderWidth = LazyDim.border)
-                .padding(horizontal = LazyDim.s2),
-            contentAlignment = Alignment.Center,
-        ) {
-            PixelText(text = label, maxLines = 1, fill = false)
-        }
-
-        // 像素滑轨（拖动选档走吸附函数）+ 下方等分刻度（点按选档）
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(LazyDim.px(96))
-                .pointerInput(levels.size) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { offset ->
-                            onSelect(snapSliderIndex(offset.x, size.width.toFloat(), levels.size))
-                        },
-                        onHorizontalDrag = { change, _ ->
-                            change.consume()
-                            onSelect(snapSliderIndex(change.position.x, size.width.toFloat(), levels.size))
-                        },
-                    )
-                },
-        ) {
-            val borderPx = LazyDim.border
-            val trackH = LazyDim.px(36)
-            val thumbSize = LazyDim.px(60)
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val b = borderPx.toPx()
-                val tH = trackH.toPx()
-                val th = thumbSize.toPx()
-                val yTrack = (size.height - tH) / 2f
-                val innerH = (tH - 2f * b).coerceAtLeast(1f)
-                val centerX = stepCenterFraction(safeIndex, safeCount) * size.width
-
-                // 轨道外框与内底
-                drawRect(color = LazyColors.Ink, topLeft = Offset(0f, yTrack), size = Size(size.width, tH))
-                drawRect(
-                    color = LazyColors.Surface,
-                    topLeft = Offset(b, yTrack + b),
-                    size = Size((size.width - 2f * b).coerceAtLeast(0f), innerH),
-                )
-                // 已选黄色填充（从轨道内左沿到滑块中心）
-                val fillW = (centerX - b).coerceIn(0f, (size.width - 2f * b).coerceAtLeast(0f))
-                drawRect(color = LazyColors.Main, topLeft = Offset(b, yTrack + b), size = Size(fillW, innerH))
-
-                // 滑块方块（外黑内白）
-                val left = (centerX - th / 2f).coerceIn(0f, (size.width - th).coerceAtLeast(0f))
-                val yThumb = (size.height - th) / 2f
-                drawRect(color = LazyColors.Ink, topLeft = Offset(left, yThumb), size = Size(th, th))
-                drawRect(
-                    color = LazyColors.Surface,
-                    topLeft = Offset(left + b, yThumb + b),
-                    size = Size((th - 2f * b).coerceAtLeast(0f), (th - 2f * b).coerceAtLeast(0f)),
-                )
-            }
-        }
-
-        // 下方等分可点击刻度（与滑块中心同 stepCenterFraction 公式）
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LazyDim.s1)) {
-            levels.forEachIndexed { index, wire ->
-                val active = index == safeIndex
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(LazyDim.h40)
-                        .clickable { onSelect(index) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(if (active) LazyDim.s2 else LazyDim.s1)
-                            .background(if (active) LazyColors.Ink else LazyColors.Muted),
-                    )
-
-                }
-            }
-        }
-    }
-}
-
-@Preview(widthDp = 375, heightDp = 640, backgroundColor = 0xFFFFFFFF, showBackground = true)
+@Preview(widthDp = 375, heightDp = 560, backgroundColor = 0xFFFFFFFF, showBackground = true)
 @Composable
 private fun ModelPanelPreview() {
     ModelPanel(
         state = ShellReducer.initialState().copy(openSection = SECTION_MODEL, modelPanelOpen = true),
+        appearance = AppearanceSpec(),
         onEvent = {},
     )
 }

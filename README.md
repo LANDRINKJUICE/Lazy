@@ -1,31 +1,26 @@
 # Lazy
 
-Local-first Android AI agent shell with a pixel-pop interface.
+Local-first Android AI agent shell with a clean, futuristic minimal UI.
 
-## Current stage: UI Shell
+## Current stage: UI Shell (v0.2 shell redesign)
 
-This build is an interactive UI shell using local sample data only:
+Interactive UI shell driven by local sample data (no model API or Linux runtime connected yet):
 
-- Pixel-pop design tokens (white canvas, 2px ink outlines, hard offset shadows, pixel fonts).
-- Session home with conversation selector bar, collapsible tool traces, quick icon strip and input bar.
-- New-session pixel pet companion (local interactive sprite animation).
-- Side drawer for session switching and new sessions.
-- Model & generation panel (provider-filtered model list, multi-level effort slider, sub-agent switch).
-- Dual-pane workspace browser (sample files) with send-to-conversation attachments.
-
-Model providers, Linux environment and real agent execution are not connected in the shell stage.
+- **Design tokens & components**: spacing, component heights, corner radius ratios and typography follow shadcn (original) anatomy and token ratios; colors are single-source role tokens with light (cool white) and dark (deep space) palettes plus configurable accent palette.
+- **Upstream-backed primitives**: `Compose Unstyled` (Switch, Slider, TabGroup, Disclosure) for gesture/state/accessibility behavior; `Haze` for progressive blur; Lucide stroke icons; system sans body text with `IBM Plex Mono` for commands/parameters/numbers.
+- **Conversation home**: Haze progressive-blur floating top bar with session selector, collapsible thinking and tool traces (default collapsed, titles show real commands), icon quick strip, input group with attachments and model panel.
+- **Model panel**: provider-filtered model list with search, multi-level effort slider using native wire values (`off` … `max`), and sub-agent switch.
+- **Appearance settings**: light/dark/system mode, Monet wallpaper accent toggle and pure-black option, curated color swatches plus custom HSV picker, UI scale and corner radius sliders, body/command font controls, progressive blur strength, global back gesture and predictive back toggles, reduced motion. Changes apply app-wide immediately and persist locally.
+- **Dual-pane workspace**: three-part MT-style dual-pane file browser (sample data) with cross-pane copy and send-to-conversation attachments.
+- **Session drawer & pet**: side drawer with real destinations; a small penguin sprite companion on empty new sessions (scarf follows theme accent).
 
 ## Build
 
 Builds and unit tests run in GitHub Actions (`.github/workflows/build.yml`).
 
-Workflow builds both variants and runs unit tests:
-
-- `lazy-shell-release-apk` — signed, minified release APK (smaller; recommended to install). Signed with a fixed CI certificate stored in GitHub Actions Secrets, so subsequent builds can update in place.
+- `lazy-shell-release-apk` — signed, R8-minified release APK (recommended; fixed CI signing certificate via GitHub Secrets for in-place updates).
 - `lazy-shell-debug-apk` — debug build.
-
-Keep package name and signing certificate consistent when updating an installed build.
 
 ## License
 
-GPL-3.0 (see `LICENSE`). Bundled fonts and icons retain their respective licenses under `app/src/main/assets/licenses/` (SIL OFL-1.1 for Fusion Pixel and Press Start 2P, MIT for pixelarticons and UI structure references).
+GPL-3.0 (`LICENSE`). Bundled third-party asset notices under `app/src/main/assets/licenses/` (Lucide icons ISC, IBM Plex Mono SIL OFL-1.1). Runtime component and blur libraries retain their respective licenses (Compose Unstyled MIT, Haze Apache-2.0, shadcn/ui MIT anatomy reference).

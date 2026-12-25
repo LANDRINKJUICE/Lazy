@@ -16,6 +16,7 @@ data class ShellUiState(
     val overflowOpen: Boolean = false,
     val sessionMenuOpen: Boolean = false,
     val modelPanelOpen: Boolean = false,
+    val colorPickerOpen: Boolean = false,
     val openSection: String? = null,
     val sessions: List<String> = listOf("清理重复截图", "整理桌面文件", "写一个签到脚本"),
     val currentSession: String = "清理重复截图",
@@ -53,7 +54,7 @@ data class ShellUiState(
         get() = if (focusSide == SIDE_LEFT) LEFT_ROOT_PATH else RIGHT_ROOT_PATH
 
     val overlayCount: Int
-        get() = listOf(drawerOpen, overflowOpen, sessionMenuOpen, modelPanelOpen).count { it }
+        get() = listOf(drawerOpen, overflowOpen, sessionMenuOpen, modelPanelOpen, colorPickerOpen).count { it }
 
     companion object {
         const val PROVIDER_ALL = "all"
@@ -163,15 +164,20 @@ sealed interface ShellEvent {
     data object ToggleDrawer : ShellEvent
     data object CloseTransient : ShellEvent
     data object ClosePopups : ShellEvent
+    data class SetColorPickerOpen(val open: Boolean) : ShellEvent
     data object ToggleOverflow : ShellEvent
     data object ToggleSessionMenu : ShellEvent
     data object ToggleModelPanel : ShellEvent
     data class ToggleSection(val section: String) : ShellEvent
+    data class SetSectionExpanded(val section: String, val expanded: Boolean) : ShellEvent
     data class SelectSession(val title: String) : ShellEvent
     data object NewSession : ShellEvent
     data class ToggleThinking(val entryId: Long) : ShellEvent
     data class ToggleTool(val toolId: Long) : ShellEvent
+    data class SetToolExpanded(val toolId: Long, val expanded: Boolean) : ShellEvent
+    data class SetThinkingExpanded(val entryId: Long, val expanded: Boolean) : ShellEvent
     data object OpenFiles : ShellEvent
+    data object OpenAppearance : ShellEvent
     data object Back : ShellEvent
 
     data class SelectProvider(val providerId: String) : ShellEvent
@@ -205,7 +211,10 @@ object ShellReducer {
             sessionMenuOpen = false,
             modelPanelOpen = false,
             openSection = null,
+            colorPickerOpen = false,
         )
+
+        is ShellEvent.SetColorPickerOpen -> state.copy(colorPickerOpen = event.open)
 
         ShellEvent.ClosePopups -> state.copy(
             overflowOpen = false,
@@ -246,6 +255,15 @@ object ShellReducer {
             state.copy(openSection = next, modelPanelOpen = true)
         }
 
+        is ShellEvent.SetSectionExpanded -> state.copy(
+            openSection = when {
+                event.expanded -> event.section
+                state.openSection == event.section -> null
+                else -> state.openSection
+            },
+            modelPanelOpen = true,
+        )
+
         is ShellEvent.SelectSession -> {
             val known = state.sessions.contains(event.title)
             state.copy(
@@ -253,6 +271,7 @@ object ShellReducer {
                 sessions = if (known) state.sessions else state.sessions + event.title,
                 sessionMenuOpen = false,
                 drawerOpen = false,
+                route = LazyRoute.Chat,
             )
         }
 
@@ -269,6 +288,7 @@ object ShellReducer {
                 sessionMenuOpen = false,
                 modelPanelOpen = false,
                 overflowOpen = false,
+                route = LazyRoute.Chat,
             )
         }
 
@@ -280,8 +300,26 @@ object ShellReducer {
             expandedTools = toggleInSet(state.expandedTools, event.toolId),
         )
 
+        is ShellEvent.SetToolExpanded -> state.copy(
+            expandedTools = if (event.expanded) state.expandedTools + event.toolId else state.expandedTools - event.toolId,
+        )
+
+        is ShellEvent.SetThinkingExpanded -> state.copy(
+            expandedThinking = if (event.expanded) state.expandedThinking + event.entryId else state.expandedThinking - event.entryId,
+        )
+
         ShellEvent.OpenFiles -> state.copy(
             route = LazyRoute.Files,
+            colorPickerOpen = false,
+            drawerOpen = false,
+            overflowOpen = false,
+            modelPanelOpen = false,
+            sessionMenuOpen = false,
+        )
+
+        ShellEvent.OpenAppearance -> state.copy(
+            route = LazyRoute.Appearance,
+            colorPickerOpen = false,
             drawerOpen = false,
             overflowOpen = false,
             modelPanelOpen = false,
@@ -290,6 +328,7 @@ object ShellReducer {
 
 
         ShellEvent.Back -> when {
+            state.colorPickerOpen -> state.copy(colorPickerOpen = false)
             state.drawerOpen -> state.copy(drawerOpen = false)
             state.overflowOpen -> state.copy(overflowOpen = false)
             state.sessionMenuOpen -> state.copy(sessionMenuOpen = false)
