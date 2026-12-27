@@ -235,12 +235,16 @@ private fun TopBarSection(
                 style = hazeStyle,
                 performanceMode = HazePerformanceMode.Quality,
             )
-            .statusBarsPadding()
-            .height(62.dp)
-            .padding(horizontal = LazyDim.edge),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().align(Alignment.CenterStart),
+            // statusBarsPadding 放在内容 Row 上而不是 Haze 节点链上：Haze 节点覆盖状态栏 + 62dp 全高，
+            // 滚动时内容从状态栏下方也被模糊（Jetchat 顶栏模糊覆盖状态栏；Haze 节点在 padding 外才吃满全高）。
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .height(62.dp)
+                .padding(horizontal = LazyDim.edge)
+                .align(Alignment.CenterStart),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SquareIconButton(onClick = onLeftClick, size = LazyDim.topButton) {
