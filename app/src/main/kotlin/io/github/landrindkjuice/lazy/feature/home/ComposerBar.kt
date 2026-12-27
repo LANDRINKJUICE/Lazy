@@ -248,17 +248,15 @@ fun ComposerBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(LazyDim.gap10),
         ) {
-            // 左格 + 钮：位置恒定，任何状态不换位
-            SquareIconButton(
-                onClick = { viewModel.openPopup(HomePopup.ATTACH) },
-                size = LazyDim.composerButton,
-                ghost = true,
-                modifier = Modifier.onGloballyPositioned { coords ->
-                    onPlusBounds(coords.boundsInRoot())
-                },
-            ) {
-                LazyIcon(R.drawable.ic_lz_plus, size = LazyDim.topIcon, tint = colors.textPrimary)
-            }
+            // 左格 + 钮占位：真实 + 钮与附件浮层卡由 SharedTransitionLayout 里的 AttachMorphHost 一体形变渲染，
+            // 这里只保留 40×40dp 槽位并上报屏幕坐标；位置恒定，任何状态不换位。
+            Box(
+                modifier = Modifier
+                    .size(LazyDim.composerButton)
+                    .onGloballyPositioned { coords ->
+                        onPlusBounds(coords.boundsInRoot())
+                    },
+            )
 
             // 中格：收音开启时前置小声波律动条，文字输入始终可用
             Row(

@@ -10,8 +10,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
@@ -34,7 +32,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -64,7 +61,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -76,7 +72,6 @@ import io.github.landrindkjuice.lazy.core.model.ChatEntry
 import io.github.landrindkjuice.lazy.ui.design.LazyDim
 import io.github.landrindkjuice.lazy.ui.design.LazyMotion
 import io.github.landrindkjuice.lazy.ui.design.LazyTokens
-import kotlin.math.roundToInt
 
 /**
  * 第一阶段唯一整页：会话首页（单 Activity 单首页，无多页路由、无第三方导航栈）。
@@ -100,6 +95,14 @@ fun SessionHomeScreen(
     ) { uri ->
         if (uri != null) {
             viewModel.emitToast("已选择 1 张图片")
+        }
+    }
+    // 文件夹走系统目录选择器（ACTION_OPEN_DOCUMENT_TREE），图片走系统照片选择器（PickVisualMedia）
+    val pickFolderLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null) {
+            viewModel.emitToast("已选择文件夹")
         }
     }
 
@@ -183,20 +186,20 @@ fun SessionHomeScreen(
                 )
             }
 
-            // 附件 + 浮层卡（非全屏、自管）
-            AttachPopupLayer(
-                visible = ui.popup == HomePopup.ATTACH,
-                anchorBounds = plusButtonBounds,
-                onClose = { viewModel.closePopups() },
+            // + 一体容器形变附件浮层卡（与 ⋮ 同一套 SharedTransitionLayout + sharedBounds 形变，非全屏）
+            AttachMorphHost(
+                ui = ui,
+                plusButtonBounds = plusButtonBounds,
+                viewModel = viewModel,
+                hazeState = hazeState,
                 onFolder = {
                     viewModel.closePopups()
-                    viewModel.emitToast("双栏文件页将在后续接入")
+                    pickFolderLauncher.launch(null)
                 },
                 onImage = {
                     viewModel.closePopups()
                     pickImageLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
-                modifier = Modifier.fillMaxSize().zIndex(10f),
             )
 
             // ⋮ 一体容器形变浮层卡（官方 SharedTransitionLayout + spring）
@@ -520,89 +523,5 @@ private fun CollapsibleLine(
             tint = colors.textFaint,
             modifier = Modifier.graphicsLayer { rotationZ = chevronRot },
         )
-    }
-}
-
-/**
- * 输入框左 + 附件浮层卡：用官方 scaleIn/fadeIn/slideInVertically 以按钮左下角为原点顺滑弹出，非全屏。
- */
-@Composable
-private fun AttachPopupLayer(
-    visible: Boolean,
-    anchorBounds: Rect?,
-    onClose: () -> Unit,
-    onFolder: () -> Unit,
-    onImage: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val density = LocalDensity.current
-    val colors = LazyTokens.colors
-    val cardWidth = 188.dp
-    val cardHeight = 94.dp
-
-    Box(modifier = modifier) {
-        AnimatedVisibility(
-            visible = visible,
-            enter = EnterTransition.None,
-            exit = ExitTransition.None,
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onClose,
-                    ),
-            )
-        }
-
-        AnimatedVisibility(
-            visible = visible,
-            enter = androidx.compose.animation.scaleIn(
-                initialScale = 0.95f,
-                animationSpec = tween(180, easing = LazyMotion.decelerateMax),
-                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.1f, 1f),
-            ) + fadeIn(tween(150)) + androidx.compose.animation.slideInVertically(
-                initialOffsetY = { 12 },
-                animationSpec = tween(180, easing = LazyMotion.decelerateMax),
-            ),
-            exit = androidx.compose.animation.scaleOut(
-                targetScale = 0.96f,
-                animationSpec = tween(110),
-                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.1f, 1f),
-            ) + fadeOut(tween(100)),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            if (anchorBounds != null) {
-                Box(
-                    modifier = Modifier
-                        .offset {
-                            val left = anchorBounds.left
-                            val top = anchorBounds.top - with(density) { 6.dp.toPx() } - with(density) { cardHeight.toPx() }
-                            IntOffset(left.roundToInt(), top.roundToInt())
-                        }
-                        .width(cardWidth)
-                        .height(cardHeight)
-                        .clip(RoundedCornerShape(LazyDim.radiusMd))
-                        .background(colors.surface)
-                        .border(1.dp, colors.borderStrong, RoundedCornerShape(LazyDim.radiusMd))
-                        // 消费卡片内部点击防止穿透到底层全屏关闭层
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {},
-                        )
-                        .padding(LazyDim.gap4),
-                    contentAlignment = Alignment.TopStart,
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(LazyDim.gap2)) {
-                        MenuRow(iconRes = R.drawable.ic_lz_folder, label = "文件夹", onClick = onFolder)
-                        MenuRow(iconRes = R.drawable.ic_lz_image, label = "图片", onClick = onImage)
-                    }
-                }
-            }
-        }
     }
 }
