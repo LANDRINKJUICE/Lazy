@@ -228,7 +228,7 @@ fun SharedTransitionScope.OverflowMorphHost(
                             // 同一张展开卡内原地平滑切换菜单/管理卡：不关闭重开，宽高用官方 SizeTransform 弹簧过渡。
                             AnimatedContent(
                                 targetState = ui.popup == HomePopup.CUSTOM_QA,
-                                modifier = avScope.animateEnterExit(enter = fadeIn(), exit = fadeOut()),
+                                modifier = with(avScope) { Modifier.animateEnterExit(enter = fadeIn(), exit = fadeOut()) },
                                 transitionSpec = {
                                     (fadeIn(tween(150, easing = LazyMotion.twAnimateEase)) togetherWith fadeOut(tween(110, easing = LazyMotion.twAnimateEase))) using
                                         SizeTransform(clip = true, sizeAnimationSpec = { _, _ -> LazyMotion.sizeMorphSpring })

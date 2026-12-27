@@ -210,7 +210,7 @@ fun SharedTransitionScope.AttachMorphHost(
                             contentAlignment = Alignment.TopStart,
                         ) {
                             // 官方 sharedBounds 默认：内容 animateEnterExit(fadeIn/fadeOut) 随容器形变淡入淡出
-                            Box(modifier = avScope.animateEnterExit(enter = fadeIn(), exit = fadeOut())) {
+                            Box(modifier = with(avScope) { Modifier.animateEnterExit(enter = fadeIn(), exit = fadeOut()) }) {
                                 AttachMenuContent(onFolder = onFolder, onImage = onImage)
                             }
                         }
