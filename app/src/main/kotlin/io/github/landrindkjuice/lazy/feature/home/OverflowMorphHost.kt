@@ -13,10 +13,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -50,7 +46,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
@@ -66,7 +61,6 @@ import io.github.landrindkjuice.lazy.R
 import io.github.landrindkjuice.lazy.ui.design.LazyDim
 import io.github.landrindkjuice.lazy.ui.design.LazyMotion
 import io.github.landrindkjuice.lazy.ui.design.LazyTokens
-import kotlin.math.roundToInt
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
 
@@ -89,8 +83,6 @@ fun SharedTransitionScope.OverflowMorphHost(
     val density = LocalDensity.current
     val morphState = rememberSharedContentState(key = "overflow-morph-surface")
     val btnTopDp = with(density) { (buttonBounds?.top ?: 0f).toDp() }
-    // 卡片顶边贴按钮下方 5dp（画布 #menuCard top 90px = 按钮底 85px + 5px；shadcn DropdownMenu sideOffset=4 同量级）
-    val menuTopDp = with(density) { (buttonBounds?.bottom ?: 0f).toDp() } + 5.dp
     val isCard = ui.popup == HomePopup.OVERFLOW_MENU || ui.popup == HomePopup.CUSTOM_QA
 
     // 用户拍板：菜单卡 12dp、管理卡 16dp；闭合钮同为 12dp（旧实现把菜单卡也做成 16dp，与文档矛盾）
@@ -125,36 +117,6 @@ fun SharedTransitionScope.OverflowMorphHost(
     )
     val cardGlass = rememberAcrylicModifier(hazeState = hazeState, shape = shape, style = acrylicStyle)
     val rimBrush = glassHighlightBrush()
-    // 内容层进出场（容器 sharedBounds 保持 enter/exit=None 让玻璃 alpha 恒 1，内容用 animateEnterExit 单独 fade/scale/slide）：
-    // shadcn DropdownMenuContent fade-in-0 + zoom-in-95 + slide-in-from-top-2（-8dp），Fluent 曲线/时长；
-    // 退出 120ms（比进入快）走 curveAccelerateMid；pivot 对准 ⋮ 按钮中心在卡片顶边的投影（216→0.898、327→0.933）。
-    val cardWidth = if (ui.popup == HomePopup.CUSTOM_QA) LazyDim.customCardWidth else LazyDim.menuCardWidth
-    val contentPivot = TransformOrigin(
-        pivotFractionX = 1f - (LazyDim.topButton / 2f) / cardWidth,
-        pivotFractionY = 0f,
-    )
-    val enterOffsetPx = with(density) { 8.dp.toPx() }.roundToInt()
-    val exitOffsetPx = with(density) { 6.dp.toPx() }.roundToInt()
-    val contentEnter = fadeIn(tween(200, easing = LazyMotion.decelerateMax)) +
-        scaleIn(
-            animationSpec = tween(200, easing = LazyMotion.decelerateMax),
-            initialScale = 0.95f,
-            transformOrigin = contentPivot,
-        ) +
-        slideInVertically(
-            animationSpec = tween(200, easing = LazyMotion.decelerateMax),
-            initialOffsetY = { -enterOffsetPx },
-        )
-    val contentExit = fadeOut(tween(120, easing = LazyMotion.accelerateMid)) +
-        scaleOut(
-            animationSpec = tween(120, easing = LazyMotion.accelerateMid),
-            targetScale = 0.96f,
-            transformOrigin = contentPivot,
-        ) +
-        slideOutVertically(
-            animationSpec = tween(120, easing = LazyMotion.accelerateMid),
-            targetOffsetY = { -exitOffsetPx },
-        )
 
     Box(
         modifier = Modifier
@@ -237,7 +199,8 @@ fun SharedTransitionScope.OverflowMorphHost(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(top = menuTopDp, end = LazyDim.edge)
+                                // 卡片顶边与按钮顶边齐平、右缘对齐按钮右缘：从按钮位置长出，不脱离按钮
+                                .padding(top = btnTopDp, end = LazyDim.edge)
                                 .sharedBounds(
                                     sharedContentState = morphState,
                                     animatedVisibilityScope = avScope,
@@ -257,14 +220,10 @@ fun SharedTransitionScope.OverflowMorphHost(
                                 ),
                             contentAlignment = Alignment.TopEnd,
                         ) {
-                            // 内容层用 animateEnterExit 单独进出场（fade/scale/slide），玻璃容器本身 alpha 恒 1；
+                            // 内容随容器裁剪一起长出（不做独立 fade/scale/slide，避免看起来像分离弹层）；
                             // skipToLookaheadSize 让文字按最终尺寸排版，形变中不被压缩重排。
                             Box(
                                 modifier = Modifier
-                                    .animateEnterExit(
-                                        enter = contentEnter,
-                                        exit = contentExit,
-                                    )
                                     .skipToLookaheadSize(),
                                 contentAlignment = Alignment.TopEnd,
                             ) {
