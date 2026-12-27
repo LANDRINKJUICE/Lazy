@@ -46,6 +46,7 @@ import com.composeunstyled.Track
 import com.composeunstyled.UnstyledSwitch
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazePerformanceMode
+import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
@@ -289,6 +290,36 @@ fun rememberFluentAcrylicStyle(
             ),
         )
         fallbackColorEffect(HazeColorEffect.tint(fallbackColor))
+    }
+}
+
+/**
+ * 顶栏悬浮玻璃：照 Google 官方 Jetchat 顶栏的渐隐模糊做法（`reference/jetchat/.../Conversation.kt` L341-347）：
+ * - 顶栏容器透明（`JetchatAppBar` `containerColor = Color.Transparent`），聊天内容从下面滚过；
+ * - 模糊竖向渐变：上 50% 保持满模糊，50%→100% 渐隐到 0（Jetchat `BlurStop(0.5f, 32.dp), BlurStop(1f, 0.dp)`），
+ *   用 Haze 官方 `progressive`（`docs/blur/usage.md`「Progressive Blur and masks」）等价表达；
+ * - 兜底照 Jetchat `fallbackColor = surface.copy(alpha = 0.5f)`（深色 surface `#171717`），Haze 会同样套用 progressive 遮罩；
+ * - 不设不透明底托/顶部光膜，不画分割线：静止时与 `#0A0A0A` 页面融为一体，滚动时内容在顶栏下柔和模糊。
+ * 模糊半径按六维表 §3 取 28dp（Jetchat 原值 32dp，Lazy 顶栏落值 28dp）。
+ */
+@Composable
+fun rememberTopBarGlassStyle(): HazeBlurStyle {
+    val surface = LazyTokens.colors.surface
+    return remember(surface) {
+        HazeBlurStyle {
+            blurRadius(28.dp)
+            noiseFactor(0f)
+            progressive(
+                HazeProgressive.Brush(
+                    Brush.verticalGradient(
+                        0f to Color.Black,
+                        0.5f to Color.Black,
+                        1f to Color.Transparent,
+                    ),
+                ),
+            )
+            fallbackColorEffect(HazeColorEffect.tint(surface.copy(alpha = 0.5f)))
+        }
     }
 }
 

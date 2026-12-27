@@ -120,12 +120,8 @@ fun SessionHomeScreen(
     val density = LocalDensity.current
     var topBarHeightPx by remember { mutableIntStateOf(0) }
     var bottomBarContentHeightPx by remember { mutableIntStateOf(0) }
-    val topBarGlassStyle = rememberFluentAcrylicStyle(
-        containerColor = androidx.compose.ui.graphics.Color(0xFF1C1C21),
-        luminosityOpacity = 0.15f,
-        fallbackColor = androidx.compose.ui.graphics.Color(0xF21C1C21),
-    )
-    
+    val topBarGlassStyle = rememberTopBarGlassStyle()
+
     SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
@@ -152,7 +148,7 @@ fun SessionHomeScreen(
                     .hazeSource(hazeState),
             )
 
-            // 顶栏：悬浮 Haze 玻璃栏（无实色 background），聊天文字可从顶栏玻璃后滚过模糊
+            // 顶栏：悬浮 Haze 玻璃栏（透明容器 + Jetchat 式竖向渐隐模糊，无分割线），聊天文字可从顶栏玻璃后滚过模糊
             TopBarSection(
                 onLeftClick = { viewModel.emitToast("侧边会话抽屉后续接入") },
                 onButtonBounds = { r -> overflowButtonBounds = r },
@@ -231,7 +227,7 @@ private fun TopBarSection(
     modifier: Modifier = Modifier,
 ) {
     val colors = LazyTokens.colors
-    Column(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .hazeBlur(
@@ -239,53 +235,41 @@ private fun TopBarSection(
                 style = hazeStyle,
                 performanceMode = HazePerformanceMode.Quality,
             )
-            .statusBarsPadding(),
+            .statusBarsPadding()
+            .height(62.dp)
+            .padding(horizontal = LazyDim.edge),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(62.dp)
-                .padding(horizontal = LazyDim.edge),
+        Row(
+            modifier = Modifier.fillMaxWidth().align(Alignment.CenterStart),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().align(Alignment.CenterStart),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SquareIconButton(onClick = onLeftClick, size = LazyDim.topButton) {
-                    LazyIcon(R.drawable.ic_lz_panel_left, size = LazyDim.topIcon, tint = colors.textPrimary)
-                }
-                Spacer(modifier = Modifier.width(LazyDim.gap12))
-                BasicText(
-                    text = "清理重复截图",
-                    style = TextStyle(
-                        color = colors.textPrimary,
-                        fontSize = LazyDim.textTitle,
-                        fontFamily = FontFamily.Default,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(modifier = Modifier.width(LazyDim.gap12))
-                // 右侧为 ⋮ 一体形变按钮保留精确 44x44 占位槽并上报其屏幕坐标
-                Box(
-                    modifier = Modifier
-                        .size(LazyDim.topButton)
-                        .onGloballyPositioned { coords ->
-                            onButtonBounds(coords.boundsInRoot())
-                        },
-                )
+            SquareIconButton(onClick = onLeftClick, size = LazyDim.topButton) {
+                LazyIcon(R.drawable.ic_lz_panel_left, size = LazyDim.topIcon, tint = colors.textPrimary)
             }
+            Spacer(modifier = Modifier.width(LazyDim.gap12))
+            BasicText(
+                text = "清理重复截图",
+                style = TextStyle(
+                    color = colors.textPrimary,
+                    fontSize = LazyDim.textTitle,
+                    fontFamily = FontFamily.Default,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(modifier = Modifier.width(LazyDim.gap12))
+            // 右侧为 ⋮ 一体形变按钮保留精确 44x44 占位槽并上报其屏幕坐标
+            Box(
+                modifier = Modifier
+                    .size(LazyDim.topButton)
+                    .onGloballyPositioned { coords ->
+                        onButtonBounds(coords.boundsInRoot())
+                    },
+            )
         }
-        // 羽化细分割线
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(colors.border),
-        )
     }
 }
 
