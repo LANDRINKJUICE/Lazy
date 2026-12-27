@@ -12,7 +12,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.geometry.Rect
 
 /**
  * 纯中性色板：shadcn theme-neutral（chroma = 0）与画布定稿色值一致，无蓝紫偏色。
@@ -159,8 +158,8 @@ object LazyMotion {
     )
 
     val shapeSpring: SpringSpec<Dp> = spring(
-        dampingRatio = 0.88f,
-        stiffness = 420f,
+        dampingRatio = 1f,
+        stiffness = 400f,
         visibilityThreshold = 0.2.dp,
     )
 
@@ -177,15 +176,16 @@ object LazyMotion {
     )
 
     val sizeMorphSpring: SpringSpec<IntSize> = spring(
-        dampingRatio = 0.88f,
-        stiffness = 420f,
+        dampingRatio = 1f,
+        stiffness = 400f,
         visibilityThreshold = IntSize(1, 1),
     )
 
-    val morphBoundsSpring = spring(
-        dampingRatio = 0.86f,
+    // 官方 SharedTransitionDefaults 默认 fade（fadeIn/fadeOut 默认 spring(StiffnessMediumLow)，无回弹）
+    val fadeSpring: SpringSpec<Float> = spring(
+        dampingRatio = 1f,
         stiffness = 400f,
-        visibilityThreshold = Rect(0f, 0f, 0.5f, 0.5f),
+        visibilityThreshold = 0.001f,
     )
 }
 

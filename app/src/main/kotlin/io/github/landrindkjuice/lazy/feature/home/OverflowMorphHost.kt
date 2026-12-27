@@ -2,12 +2,12 @@ package io.github.landrindkjuice.lazy.feature.home
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.SharedTransitionDefaults
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -68,7 +68,10 @@ import sh.calvin.reorderable.rememberReorderableLazyGridState
  * ⋮ 按钮与浮层卡的一体容器形变（官方 SharedTransitionLayout + sharedBounds 容器形变）：
  * - 闭合钮与左顶栏方钮同款微玻璃、展开卡用 Fluent Acrylic，两者共用同一 sharedBounds key 与弹簧并由 zIndexInOverlay 让展开卡盖在闭合钮之上；
  * - 容器 enter/exit 保持 None（背景层 alpha 恒为 1），三点图标在打开时淡出（只作用于内部 graphicsLayer alpha，不改容器背景 alpha）；菜单切管理卡在同一张卡内原地 AnimatedContent 平滑切换；
- * - 使用默认 renderInOverlayDuringTransition（Overlay 形变置顶、形变结束回原树），RemeasureToBounds 让背景与边框尺寸精确跟随每帧 bounds。
+ * - 使用默认 renderInOverlayDuringTransition（Overlay 形变置顶、形变结束回原树）；完全照官方 sharedBounds 默认：
+ *   `SharedTransitionDefaults.BoundsTransform`（spring StiffnessMediumLow=400、无回弹）+ `ResizeMode.scaleToBounds()`
+ *   （ContentScale.FillWidth/Center，按最终布局缩放、不逐帧重排）+ 内容 `animateEnterExit(fadeIn(), fadeOut())`；
+ *   容器 enter/exit=None 保持玻璃 alpha 恒 1。
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -93,7 +96,7 @@ fun SharedTransitionScope.OverflowMorphHost(
     )
     val iconAlpha by animateFloatAsState(
         targetValue = if (isCard) 0f else 1f,
-        animationSpec = tween(90, easing = LazyMotion.easyEase),
+        animationSpec = LazyMotion.fadeSpring,
         label = "overflowIconAlpha",
     )
     val aInteraction = remember { MutableInteractionSource() }
@@ -159,8 +162,8 @@ fun SharedTransitionScope.OverflowMorphHost(
                                     animatedVisibilityScope = avScope,
                                     enter = EnterTransition.None,
                                     exit = ExitTransition.None,
-                                    boundsTransform = BoundsTransform { _, _ -> LazyMotion.morphBoundsSpring },
-                                    resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+                                    boundsTransform = SharedTransitionDefaults.BoundsTransform,
+                                    resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(),
                                     zIndexInOverlay = 0f,
                                 )
                                 .size(LazyDim.topButton)
@@ -206,8 +209,8 @@ fun SharedTransitionScope.OverflowMorphHost(
                                     animatedVisibilityScope = avScope,
                                     enter = EnterTransition.None,
                                     exit = ExitTransition.None,
-                                    boundsTransform = BoundsTransform { _, _ -> LazyMotion.morphBoundsSpring },
-                                    resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+                                    boundsTransform = SharedTransitionDefaults.BoundsTransform,
+                                    resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(),
                                     zIndexInOverlay = 1f,
                                 )
                                 .then(cardGlass)
@@ -220,38 +223,33 @@ fun SharedTransitionScope.OverflowMorphHost(
                                 ),
                             contentAlignment = Alignment.TopEnd,
                         ) {
-                            // 内容随容器裁剪一起长出（不做独立 fade/scale/slide，避免看起来像分离弹层）；
-                            // skipToLookaheadSize 让文字按最终尺寸排版，形变中不被压缩重排。
-                            Box(
-                                modifier = Modifier
-                                    .skipToLookaheadSize(),
+                            // 官方 sharedBounds 默认：内容 animateEnterExit(fadeIn/fadeOut) 随容器形变淡入淡出；
+                            // 容器 enter/exit=None 保持玻璃 alpha 恒 1；scaleToBounds 按最终布局缩放，不逐帧重排。
+                            // 同一张展开卡内原地平滑切换菜单/管理卡：不关闭重开，宽高用官方 SizeTransform 弹簧过渡。
+                            AnimatedContent(
+                                targetState = ui.popup == HomePopup.CUSTOM_QA,
+                                modifier = avScope.animateEnterExit(enter = fadeIn(), exit = fadeOut()),
+                                transitionSpec = {
+                                    (fadeIn(tween(150, easing = LazyMotion.twAnimateEase)) togetherWith fadeOut(tween(110, easing = LazyMotion.twAnimateEase))) using
+                                        SizeTransform(clip = true, sizeAnimationSpec = { _, _ -> LazyMotion.sizeMorphSpring })
+                                },
                                 contentAlignment = Alignment.TopEnd,
-                            ) {
-                                // 同一张展开卡内原地平滑切换菜单/管理卡：不关闭重开，宽高用官方 SizeTransform 弹簧过渡
-                                AnimatedContent(
-                                    targetState = ui.popup == HomePopup.CUSTOM_QA,
-                                    transitionSpec = {
-                                        (fadeIn(tween(150, easing = LazyMotion.twAnimateEase)) togetherWith fadeOut(tween(110, easing = LazyMotion.twAnimateEase))) using
-                                            SizeTransform(clip = true, sizeAnimationSpec = { _, _ -> LazyMotion.sizeMorphSpring })
-                                    },
-                                    contentAlignment = Alignment.TopEnd,
-                                    label = "overflowInPlaceSwitch",
-                                ) { isCustom ->
-                                    if (isCustom) {
-                                        CustomQuickBarContent(ui = ui, viewModel = viewModel)
-                                    } else {
-                                        OverflowMenuContent(
-                                            onNewSession = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                                viewModel.closePopups()
-                                                viewModel.emitToast("新会话将在会话列表接入后开放")
-                                            },
-                                            onCustomQuickBar = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                                viewModel.openCustomQuickBar()
-                                            },
-                                        )
-                                    }
+                                label = "overflowInPlaceSwitch",
+                            ) { isCustom ->
+                                if (isCustom) {
+                                    CustomQuickBarContent(ui = ui, viewModel = viewModel)
+                                } else {
+                                    OverflowMenuContent(
+                                        onNewSession = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                            viewModel.closePopups()
+                                            viewModel.emitToast("新会话将在会话列表接入后开放")
+                                        },
+                                        onCustomQuickBar = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                            viewModel.openCustomQuickBar()
+                                        },
+                                    )
                                 }
                             }
                         }

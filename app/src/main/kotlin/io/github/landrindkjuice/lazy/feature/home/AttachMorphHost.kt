@@ -1,15 +1,17 @@
 package io.github.landrindkjuice.lazy.feature.home
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.SharedTransitionDefaults
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,7 +52,8 @@ import kotlin.math.roundToInt
  * 输入框左 + 按钮与附件浮层卡的一体容器形变（照 `OverflowMorphHost` 的官方 SharedTransitionLayout +
  * sharedBounds 容器形变，不另造一套动效）：
  * - 闭合态 + 钮（40dp、圆角 12dp、ghost 透明底，与输入框里的原 + 钮同款）与展开态 Fluent Acrylic
- *   浮层卡共用同一 sharedBounds key 与 `morphBoundsSpring`，`+` 图标在打开时淡出；
+ *   浮层卡共用同一 sharedBounds key 与官方默认 `SharedTransitionDefaults.BoundsTransform`（spring 400 无回弹），
+ *   `ResizeMode.scaleToBounds()` + 内容 `animateEnterExit(fadeIn(), fadeOut())`，`+` 图标随官方 fade spring 淡出；
  * - 卡片锚在 + 钮正上方 6dp：宽 188dp、两行菜单（文件夹 / 图片）、p-1=4dp、行高 32dp、行距 2dp、圆角 12→16dp；
  * - 关闭由透明点外关闭层负责，返回由首页 BackHandler 负责；不跑页面转场。
  */
@@ -77,7 +80,7 @@ fun SharedTransitionScope.AttachMorphHost(
     )
     val iconAlpha by animateFloatAsState(
         targetValue = if (isCard) 0f else 1f,
-        animationSpec = tween(90, easing = LazyMotion.easyEase),
+        animationSpec = LazyMotion.fadeSpring,
         label = "attachIconAlpha",
     )
     val aInteraction = remember { MutableInteractionSource() }
@@ -141,8 +144,8 @@ fun SharedTransitionScope.AttachMorphHost(
                                     animatedVisibilityScope = avScope,
                                     enter = EnterTransition.None,
                                     exit = ExitTransition.None,
-                                    boundsTransform = BoundsTransform { _, _ -> LazyMotion.morphBoundsSpring },
-                                    resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+                                    boundsTransform = SharedTransitionDefaults.BoundsTransform,
+                                    resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(),
                                     zIndexInOverlay = 0f,
                                 )
                                 .size(LazyDim.composerButton)
@@ -192,8 +195,8 @@ fun SharedTransitionScope.AttachMorphHost(
                                     animatedVisibilityScope = avScope,
                                     enter = EnterTransition.None,
                                     exit = ExitTransition.None,
-                                    boundsTransform = BoundsTransform { _, _ -> LazyMotion.morphBoundsSpring },
-                                    resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+                                    boundsTransform = SharedTransitionDefaults.BoundsTransform,
+                                    resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(),
                                     zIndexInOverlay = 1f,
                                 )
                                 .then(cardGlass)
@@ -206,10 +209,8 @@ fun SharedTransitionScope.AttachMorphHost(
                                 ),
                             contentAlignment = Alignment.TopStart,
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .skipToLookaheadSize(),
-                            ) {
+                            // 官方 sharedBounds 默认：内容 animateEnterExit(fadeIn/fadeOut) 随容器形变淡入淡出
+                            Box(modifier = avScope.animateEnterExit(enter = fadeIn(), exit = fadeOut())) {
                                 AttachMenuContent(onFolder = onFolder, onImage = onImage)
                             }
                         }
