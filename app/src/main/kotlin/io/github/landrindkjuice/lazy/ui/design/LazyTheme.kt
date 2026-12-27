@@ -125,6 +125,8 @@ object LazyDim {
 object LazyMotion {
     // Fluent curveDecelerateMax
     val decelerateMax = CubicBezierEasing(0.1f, 0.9f, 0.2f, 1f)
+    // Fluent curveAccelerateMid（curves.ts:5），供折叠/浮层收起使用
+    val accelerateMid = CubicBezierEasing(1f, 0f, 1f, 1f)
     // Fluent curveEasyEase
     val easyEase = CubicBezierEasing(0.33f, 0f, 0.67f, 1f)
     // Tailwind --default-transition-timing-function（theme.css:493）

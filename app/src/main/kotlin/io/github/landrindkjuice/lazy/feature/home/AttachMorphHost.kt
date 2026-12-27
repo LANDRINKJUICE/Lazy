@@ -10,6 +10,12 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,12 +38,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import dev.chrisbanes.haze.HazeState
 import io.github.landrindkjuice.lazy.R
 import io.github.landrindkjuice.lazy.ui.design.LazyDim
@@ -100,8 +108,42 @@ fun SharedTransitionScope.AttachMorphHost(
     )
     val cardGlass = rememberAcrylicModifier(hazeState = hazeState, shape = shape, style = acrylicStyle)
     val rimBrush = glassHighlightBrush()
+    // 内容层进出场（容器 sharedBounds 保持 enter/exit=None 让玻璃 alpha 恒 1，内容用 animateEnterExit 单独 fade/scale/slide）：
+    // 卡片在 + 钮上方（side=top），对应 shadcn data-[side=top]:slide-in-from-bottom-2（+8dp→0），
+    // 退出 120ms 走 curveAccelerateMid；pivot 对准 + 钮中心在卡片下边的投影（20/188 ≈ 0.106，y=1）。
+    val contentPivot = TransformOrigin(
+        pivotFractionX = (LazyDim.composerButton / 2f) / 188.dp,
+        pivotFractionY = 1f,
+    )
+    val enterOffsetPx = with(density) { 8.dp.toPx() }.roundToInt()
+    val exitOffsetPx = with(density) { 6.dp.toPx() }.roundToInt()
+    val contentEnter = fadeIn(tween(200, easing = LazyMotion.decelerateMax)) +
+        scaleIn(
+            animationSpec = tween(200, easing = LazyMotion.decelerateMax),
+            initialScale = 0.95f,
+            transformOrigin = contentPivot,
+        ) +
+        slideInVertically(
+            animationSpec = tween(200, easing = LazyMotion.decelerateMax),
+            initialOffsetY = { enterOffsetPx },
+        )
+    val contentExit = fadeOut(tween(120, easing = LazyMotion.accelerateMid)) +
+        scaleOut(
+            animationSpec = tween(120, easing = LazyMotion.accelerateMid),
+            targetScale = 0.96f,
+            transformOrigin = contentPivot,
+        ) +
+        slideOutVertically(
+            animationSpec = tween(120, easing = LazyMotion.accelerateMid),
+            targetOffsetY = { exitOffsetPx },
+        )
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            // 打开态浮层（及其点外关闭层）压过另一浮层的闭合钮
+            .zIndex(if (isCard) 10f else 0f),
+    ) {
         // 透明点外关闭层：不压暗底层聊天；收回弹簧播放期间也保留防穿透
         if (isCard || isTransitionActive) {
             Box(
@@ -200,7 +242,16 @@ fun SharedTransitionScope.AttachMorphHost(
                                 ),
                             contentAlignment = Alignment.TopStart,
                         ) {
-                            AttachMenuContent(onFolder = onFolder, onImage = onImage)
+                            Box(
+                                modifier = Modifier
+                                    .animateEnterExit(
+                                        enter = contentEnter,
+                                        exit = contentExit,
+                                    )
+                                    .skipToLookaheadSize(),
+                            ) {
+                                AttachMenuContent(onFolder = onFolder, onImage = onImage)
+                            }
                         }
                     }
                 }

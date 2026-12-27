@@ -180,12 +180,12 @@ fun ModelSheetLayer(
                     Spacer(modifier = Modifier.width(LazyDim.gap6))
                     val rotation by androidx.compose.animation.core.animateFloatAsState(
                         targetValue = if (ui.modelSectionOpen) 0f else -90f,
-                        animationSpec = LazyMotion.snapSpring,
+                        animationSpec = tween(200, easing = LazyMotion.tailwindEase),
                         label = "modelChevronRot",
                     )
                     LazyIcon(
                         resId = R.drawable.ic_lz_chevron_down,
-                        size = 14.dp,
+                        size = 16.dp,
                         tint = colors.textMuted,
                         modifier = Modifier.graphicsLayer { rotationZ = rotation },
                     )
@@ -193,8 +193,10 @@ fun ModelSheetLayer(
 
                 AnimatedVisibility(
                     visible = ui.modelSectionOpen,
-                    enter = expandVertically(tween(200, easing = LazyMotion.decelerateMax)) + fadeIn(tween(160)),
-                    exit = shrinkVertically(tween(150, easing = LazyMotion.decelerateMax)) + fadeOut(tween(110)),
+                    enter = expandVertically(tween(200, easing = LazyMotion.decelerateMax)) +
+                        fadeIn(tween(150, easing = LazyMotion.decelerateMax)),
+                    exit = shrinkVertically(tween(150, easing = LazyMotion.accelerateMid)) +
+                        fadeOut(tween(100, easing = LazyMotion.accelerateMid)),
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = LazyDim.edge),
@@ -365,12 +367,12 @@ fun ModelSheetLayer(
                     Spacer(modifier = Modifier.width(LazyDim.gap6))
                     val effortRot by androidx.compose.animation.core.animateFloatAsState(
                         targetValue = if (ui.effortSectionOpen) 0f else -90f,
-                        animationSpec = LazyMotion.snapSpring,
+                        animationSpec = tween(200, easing = LazyMotion.tailwindEase),
                         label = "effortChevronRot",
                     )
                     LazyIcon(
                         resId = R.drawable.ic_lz_chevron_down,
-                        size = 14.dp,
+                        size = 16.dp,
                         tint = colors.textMuted,
                         modifier = Modifier.graphicsLayer { rotationZ = effortRot },
                     )
@@ -378,8 +380,10 @@ fun ModelSheetLayer(
 
                 AnimatedVisibility(
                     visible = ui.effortSectionOpen,
-                    enter = expandVertically(tween(200, easing = LazyMotion.decelerateMax)) + fadeIn(tween(160)),
-                    exit = shrinkVertically(tween(150, easing = LazyMotion.decelerateMax)) + fadeOut(tween(110)),
+                    enter = expandVertically(tween(200, easing = LazyMotion.decelerateMax)) +
+                        fadeIn(tween(150, easing = LazyMotion.decelerateMax)),
+                    exit = shrinkVertically(tween(150, easing = LazyMotion.accelerateMid)) +
+                        fadeOut(tween(100, easing = LazyMotion.accelerateMid)),
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = LazyDim.edge).padding(bottom = LazyDim.gap12),

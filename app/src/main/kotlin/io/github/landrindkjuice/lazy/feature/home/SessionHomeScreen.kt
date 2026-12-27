@@ -12,6 +12,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -21,6 +23,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,12 +55,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
@@ -363,8 +378,10 @@ private fun AgentTurnView(
             )
             AnimatedVisibility(
                 visible = thinkingExpanded,
-                enter = expandVertically(tween(200, easing = LazyMotion.decelerateMax)) + fadeIn(tween(160)),
-                exit = shrinkVertically(tween(150, easing = LazyMotion.decelerateMax)) + fadeOut(tween(110)),
+                enter = expandVertically(tween(200, easing = LazyMotion.decelerateMax)) +
+                    fadeIn(tween(150, easing = LazyMotion.decelerateMax)),
+                exit = shrinkVertically(tween(150, easing = LazyMotion.accelerateMid)) +
+                    fadeOut(tween(100, easing = LazyMotion.accelerateMid)),
             ) {
                 BasicText(
                     text = entry.thinking,
@@ -378,20 +395,64 @@ private fun AgentTurnView(
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(LazyDim.gap2)) {
+        // UI架构 §3.2：工具轨迹组与思考行间隔 6dp（画布 .tools margin-top: 6px）
+        if (entry.thinking.isNotBlank()) {
+            Spacer(modifier = Modifier.height(LazyDim.gap6))
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(LazyDim.gap4)) {
             entry.tools.forEach { tool ->
                 val expanded = tool.id in expandedTools
+                val source = remember { MutableInteractionSource() }
+                val pressed by source.collectIsPressedAsState()
+                val focused by source.collectIsFocusedAsState()
+                val bg by animateColorAsState(
+                    targetValue = if (pressed) colors.accent else Color.Transparent,
+                    animationSpec = tween(150, easing = LazyMotion.tailwindEase),
+                    label = "toolRowBg",
+                )
+                val focusAlpha by animateFloatAsState(
+                    targetValue = if (focused) 1f else 0f,
+                    animationSpec = tween(150, easing = LazyMotion.tailwindEase),
+                    label = "toolRowFocusAlpha",
+                )
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(32.dp)
+                            // 3dp 外扩聚焦环画在 clip 之前不被裁切，照 ComposerBar.kt 输入框聚焦环写法
+                            .drawBehind {
+                                val ringStroke = 3.dp.toPx()
+                                drawRoundRect(
+                                    color = colors.ring.copy(alpha = 0.5f * focusAlpha),
+                                    topLeft = Offset(-ringStroke, -ringStroke),
+                                    size = Size(size.width + ringStroke * 2, size.height + ringStroke * 2),
+                                    cornerRadius = CornerRadius((LazyDim.radiusSm + 3.dp).toPx()),
+                                    style = Stroke(width = ringStroke),
+                                )
+                            }
                             .clip(RoundedCornerShape(LazyDim.radiusSm))
+                            .background(bg)
                             .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
+                                interactionSource = source,
                                 indication = null,
+                                role = Role.Button,
                                 onClick = { viewModel.toggleTool(tool.id) },
-                            ),
+                            )
+                            .semantics {
+                                if (expanded) {
+                                    collapse {
+                                        viewModel.toggleTool(tool.id)
+                                        true
+                                    }
+                                } else {
+                                    expand {
+                                        viewModel.toggleTool(tool.id)
+                                        true
+                                    }
+                                }
+                                stateDescription = if (expanded) "已展开" else "已收起"
+                            },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(modifier = Modifier.size(16.dp), contentAlignment = Alignment.Center) {
@@ -421,22 +482,24 @@ private fun AgentTurnView(
                             softWrap = false,
                         )
                         Spacer(modifier = Modifier.width(LazyDim.gap10))
-                        val chevronRot by androidx.compose.animation.core.animateFloatAsState(
+                        val chevronRot by animateFloatAsState(
                             targetValue = if (expanded) 90f else 0f,
-                            animationSpec = LazyMotion.snapSpring,
+                            animationSpec = tween(200, easing = LazyMotion.tailwindEase),
                             label = "toolChevronRot",
                         )
                         LazyIcon(
                             resId = R.drawable.ic_lz_chevron_right,
-                            size = 13.dp,
+                            size = 16.dp,
                             tint = colors.textFaint,
                             modifier = Modifier.graphicsLayer { rotationZ = chevronRot },
                         )
                     }
                     AnimatedVisibility(
                         visible = expanded,
-                        enter = expandVertically(tween(200, easing = LazyMotion.decelerateMax)) + fadeIn(tween(160)),
-                        exit = shrinkVertically(tween(150, easing = LazyMotion.decelerateMax)) + fadeOut(tween(110)),
+                        enter = expandVertically(tween(200, easing = LazyMotion.decelerateMax)) +
+                            fadeIn(tween(150, easing = LazyMotion.decelerateMax)),
+                        exit = shrinkVertically(tween(150, easing = LazyMotion.accelerateMid)) +
+                            fadeOut(tween(100, easing = LazyMotion.accelerateMid)),
                     ) {
                         Column(
                             modifier = Modifier
@@ -487,21 +550,61 @@ private fun CollapsibleLine(
     onClick: () -> Unit,
 ) {
     val colors = LazyTokens.colors
-    val chevronRot by androidx.compose.animation.core.animateFloatAsState(
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val focused by source.collectIsFocusedAsState()
+    val bg by animateColorAsState(
+        targetValue = if (pressed) colors.accent else Color.Transparent,
+        animationSpec = tween(150, easing = LazyMotion.tailwindEase),
+        label = "collapseRowBg",
+    )
+    val focusAlpha by animateFloatAsState(
+        targetValue = if (focused) 1f else 0f,
+        animationSpec = tween(150, easing = LazyMotion.tailwindEase),
+        label = "collapseRowFocusAlpha",
+    )
+    val chevronRot by animateFloatAsState(
         targetValue = if (expanded) 90f else 0f,
-        animationSpec = LazyMotion.snapSpring,
+        animationSpec = tween(200, easing = LazyMotion.tailwindEase),
         label = "collapseChevron",
     )
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(28.dp)
+            // 3dp 外扩聚焦环画在 clip 之前不被裁切，照 ComposerBar.kt 输入框聚焦环写法
+            .drawBehind {
+                val ringStroke = 3.dp.toPx()
+                drawRoundRect(
+                    color = colors.ring.copy(alpha = 0.5f * focusAlpha),
+                    topLeft = Offset(-ringStroke, -ringStroke),
+                    size = Size(size.width + ringStroke * 2, size.height + ringStroke * 2),
+                    cornerRadius = CornerRadius((LazyDim.radiusSm + 3.dp).toPx()),
+                    style = Stroke(width = ringStroke),
+                )
+            }
             .clip(RoundedCornerShape(LazyDim.radiusSm))
+            .background(bg)
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = source,
                 indication = null,
+                role = Role.Button,
                 onClick = onClick,
-            ),
+            )
+            .semantics {
+                if (expanded) {
+                    collapse {
+                        onClick()
+                        true
+                    }
+                } else {
+                    expand {
+                        onClick()
+                        true
+                    }
+                }
+                stateDescription = if (expanded) "已展开" else "已收起"
+            },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(modifier = Modifier.size(16.dp), contentAlignment = Alignment.Center) {
@@ -519,7 +622,7 @@ private fun CollapsibleLine(
         Spacer(modifier = Modifier.weight(1f))
         LazyIcon(
             resId = R.drawable.ic_lz_chevron_right,
-            size = 14.dp,
+            size = 16.dp,
             tint = colors.textFaint,
             modifier = Modifier.graphicsLayer { rotationZ = chevronRot },
         )
